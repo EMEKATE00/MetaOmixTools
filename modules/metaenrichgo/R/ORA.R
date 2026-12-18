@@ -81,7 +81,8 @@ ORA_GO <- function(gene_list, organism, ontology, pvalue, ID_type) {
                                    pvalueCutoff = pvalue)
   
   if (is.null(enr) || nrow(enr@result)==0) return(data.frame())
-  as.data.frame(enr@result)}
+  res <- as.data.frame(enr@result)
+  res[res$Count > 0, , drop = FALSE]}
 
 
 #------------------------------------------------------------------------------
@@ -135,6 +136,7 @@ ORA_KEGG <- function(gene_list, organism, pvalue, ID_type) {
   
   if (is.null(enr) || nrow(enr@result)==0) return(data.frame())
   res <- as.data.frame(enr@result, stringsAsFactors = FALSE)
+  res <- res[res$Count > 0, , drop = FALSE]
   res$ID <- sprintf("%05d", as.integer(res$ID))
   res
 }
@@ -181,7 +183,8 @@ ORA_REACTOME <- function(gene_list, organism, pvalue, ID_type) {
                                    pvalueCutoff = pvalue)
   
   if (is.null(enr) || nrow(enr@result)==0) return(data.frame())
-  as.data.frame(enr@result)}
+  res <- as.data.frame(enr@result)
+  res[res$Count > 0, , drop = FALSE]}
 
 
 #-----------------------------------------------------------
@@ -242,6 +245,7 @@ ORA_PERSONALIZED <- function(gene_list, annotation_file) {
   }
   
   results <- as.data.frame(enr@result, stringsAsFactors = FALSE)
+  results <- results[results$Count > 0, , drop = FALSE]  # excluir términos sin overlap
   
   # 'results' tiene 'ID' y 'Description' idénticas. Eliminamos 'ID'.
   results$ID <- NULL 
@@ -252,8 +256,3 @@ ORA_PERSONALIZED <- function(gene_list, annotation_file) {
   
   return(results)
 }
-
-
-
-
-

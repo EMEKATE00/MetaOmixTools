@@ -74,12 +74,30 @@ mod_metaEnrichGO_ui <- function(id) {
   "))),
     
     # Diseño principal de la página con una barra lateral
-    page_sidebar(
-      id = ns("metaenrichgo_sidebar"),  
-      title = "MetaEnrichGO",
+    # page_sidebar(
+    #   id = ns("metaenrichgo_sidebar"),  
+    #   title = "MetaEnrichGO",
+    #   
+    #   sidebar = sidebar(
+    #     width = "380px",
+    
+    # 1. Usamos layout_sidebar en lugar de page_sidebar
+    # layout_sidebar no crea la cabecera superior, eliminando la franja negra.
+    layout_sidebar(
+      id    = ns("metaenrichgo_sidebar"),
+      fillable = TRUE, # Importante para que ocupe el alto de la pantalla
+      
+      # 2. El título "MetaRank" lo movemos DENTRO del sidebar o lo quitamos.
+      # Ya no existe el argumento 'title' de nivel superior que causaba la franja.
       
       sidebar = sidebar(
         width = "380px",
+        useShinyjs(),
+        
+        # Puedes poner el título aquí si quieres que se vea
+        h4("MetaEnrich", style = "margin-top: 0; font-weight: bold; color: #333;"),
+        
+        # ... resto de tu código del sidebar ...
         
         # Paneles con pestañas para organizar los controles
         tabsetPanel(
@@ -117,7 +135,7 @@ mod_metaEnrichGO_ui <- function(id) {
                                               offLabel = "No",
                                               value    = FALSE),
                                   title = HTML("These example human gene lists (4 studies related to lung cancer: GSE10072, GSE19188, GSE63459, GSE75037) contain one gene symbol per line, have no headers, and include duplicates and blank lines to simulate raw data."),
-                                  style = "cursor: help;")),
+                                  style = "cursor: help;  margin-top: 16px;")),
                        
                        column(width = 1,
                               downloadLink(outputId = ns("downloadExample"),
@@ -136,12 +154,28 @@ mod_metaEnrichGO_ui <- function(id) {
                    
                    tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
                    
+                   # --- Load session parameters ---
+                   tags$h6("Session parameters",
+                           style = "color: #555; font-weight: 600; margin-bottom: 4px;"),
+                   tags$p("Upload a previously exported parameters file to restore the analysis configuration.",
+                          style = "font-size: 0.82em; color: #888; margin-bottom: 6px;"),
+                   fileInput(inputId     = ns("loadParams"),
+                             label       = NULL,
+                             buttonLabel = tagList(icon("file-import"), " Load parameters"),
+                             placeholder = "No file selected",
+                             accept      = c(".json", "application/json"),
+                             multiple    = FALSE,
+                             width       = "100%"),
+                   uiOutput(ns("clearParamsUI")),
+                   
+                   tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+                   
                    
                    tags$h5("Parameters"), 
                    
                    # Selección de la base de datos
                    selectInput(inputId  = ns("database"),
-                               label    = "Database",
+                               label    = "ORA Database",
                                choices  = c("Gene Ontology (GO)" = "GO",
                                             "KEGG"               = "KEGG",
                                             "Reactome"           = "Reactome",
@@ -271,17 +305,50 @@ mod_metaEnrichGO_ui <- function(id) {
                                max      = 20,
                                value    = 12))),
         
-        # Botón para ejecutar el análisis
+        tags$hr(style = "margin-top: 20px;"),
         actionButton(inputId = ns("runButton"),
                      label   = "Run Analysis",
-                     style   = "width: 100%; margin-top: 10px;")),
+                     style   = "width: 100%; margin-top: 5px;")),
       
-      # Contenedor principal para mostrar los resultados
+      # Main results container
       card(uiOutput(ns("resultsTabs")))))}
-
-
+#                                                                              #
+#                               Master’s Thesis                                #
+#                                                                              #
+#     Title: TFM: Development of the Meta-Analysis Tool MetaEnrichGO           #
+#                                                                              #
+#     Author: Maksym Kupchyk Tiurin                                            #
+#     Supervisor: Francisco García García                 Year: 2025           #
+#     Co-supervisor: Rubén Grillo Risco                                        #
+#                                                                              #
+#     Academic Institution: CIPF - Centro de Investigación Príncipe Felipe     #
+#                                                                              #
+################################################################################
 
 #-------------------------------------------------------------------------------
+# Loading of the required dependencies 
+#-------------------------------------------------------------------------------
+
+library(shiny)                  # enables building interactive web app
+library(shinycssloaders)        # add a loading animation to outputs instead
+library(shinyWidgets)           # custom input controls and user interface components
+library(shinyBS)                # adds additional Twitter Bootstrap components 
+library(shinyjs)                # perform common useful JavaScript operations
+library(bslib)                  # toolkit for Shiny and R based on Bootstrap
+library(dplyr)                  # tool for working with data.frame objects
+library(DT)                     # interactive representation of data.frames
+library(ggplot2)                # system for declaratively creating graphics
+library(processx)               # run system processes in the background
+library(plotly)                 # makes interactive, publication-quality graphs
+library(zip)                    # allows dwnload more than one file at the same time
+
+#------------------------------------------------------------------------------- 
+# The user interface (ui) object controls the layout and appearance of your app
+#-------------------------------------------------------------------------------
+
+source("./modules/metaenrichgo/R/ORA.R")
+source("./modules/metaenrichgo/R/meta-analysis.R")
+
 
 mod_metaEnrichGO_server <- function(id) {
   moduleServer(id, function(input, output, session) {
@@ -417,6 +484,21 @@ mod_metaEnrichGO_server <- function(id) {
       lists   <- rawGeneLists()
       genes   <- unique(unlist(lists))
       
+      # ── TIMING ──────────────────────────────────────────────────────────────
+      .t_me_start <- proc.time()
+      cat("\n╔══════════════════════════════════════════════════════════════╗\n")
+      cat("  [BENCHMARK] MetaEnrichGO — Analysis started\n")
+      cat(sprintf("  Database : %s  |  Ontology: %s\n",
+                  input$database,
+                  if (!is.null(input$ontology)) input$ontology else "N/A"))
+      cat(sprintf("  Organism : %s  |  ID type: %s\n",
+                  input$organism, input$IDtype))
+      cat(sprintf("  Lists    : %d  |  Threshold: %s\n",
+                  n_lists, input$termThreshold))
+      cat(sprintf("  Total unique genes: %d\n", length(genes)))
+      cat("╚══════════════════════════════════════════════════════════════╝\n")
+      # ── END TIMING HEADER ───────────────────────────────────────────────────
+      
       withProgress(message = "Initializing analysis...", value = 0, {
         
         # ----------------------------------------------------------
@@ -501,6 +583,9 @@ mod_metaEnrichGO_server <- function(id) {
         # ----------------------------------------------------------
         incProgress(0.05, detail = "Starting ORA computation for all lists...")
         
+        # ── TIMING: ORA start ────────────────────────────────────────────────
+        .t_ora_start <- proc.time()
+        
         ORA_raw <- switch(input$database,
                           GO       = lapply(lists, ORA_GO, 
                                             organism = input$organism, 
@@ -517,6 +602,11 @@ mod_metaEnrichGO_server <- function(id) {
                                             ID_type = input$IDtype),
                           Personalized = lapply(lists, ORA_PERSONALIZED, 
                                                 annotation_file = input$personalizedAnnotations$datapath))
+        
+        # ── TIMING: ORA end ──────────────────────────────────────────────────
+        .t_ora_end <- proc.time()
+        cat(sprintf("  [BENCHMARK] ORA computation (all lists)   : %.2f s\n",
+                    (.t_ora_end - .t_ora_start)[["elapsed"]]))
         
         ###' @MAPPING_FAILURE_CHECK 
         if (!check_mapping_failure(ORA_raw, session)) {
@@ -564,6 +654,9 @@ mod_metaEnrichGO_server <- function(id) {
         # 3) Meta-Analysis (if >1 list)
         # ----------------------------------------------------------
         if (n_lists > 1) {
+          
+          # ── TIMING: meta-analysis start ──────────────────────────────────
+          .t_meta_start <- proc.time()
           
           META <- withProgress(message = "Performing Meta-Analysis...", value = 0, {
             
@@ -677,7 +770,17 @@ mod_metaEnrichGO_server <- function(id) {
             colnames(EXCres)[colnames(EXCres) == "GeneID"] <- "FeatureID"
             EXCres$ID <- NULL}
           
-
+          
+          # ── TIMING: meta-analysis end ────────────────────────────────────
+          .t_meta_end <- proc.time()
+          cat(sprintf("  [BENCHMARK] Meta-analysis                : %.2f s\n",
+                      (.t_meta_end - .t_meta_start)[["elapsed"]]))
+          n_included <- if (!is.null(METAresults)) nrow(METAresults) else 0
+          cat(sprintf("  [BENCHMARK] Terms included (meta)        : %d\n", n_included))
+          cat(sprintf("  [BENCHMARK] TOTAL (ORA + meta-analysis)  : %.2f s\n",
+                      (proc.time() - .t_me_start)[["elapsed"]]))
+          cat("╚══════════════════════════════════════════════════════════════╝\n")
+          
           resultsVal(list(included = METAresults, excluded = EXCres))
           return()}
         
@@ -715,6 +818,13 @@ mod_metaEnrichGO_server <- function(id) {
         
         EXC_empty <- df[0, exc_cols, drop = FALSE]
         
+        # ── TIMING: single-list end ──────────────────────────────────────
+        cat(sprintf("  [BENCHMARK] Single-list processing       : %.2f s\n",
+                    (proc.time() - .t_me_start)[["elapsed"]]))
+        n_terms_sl <- if (!is.null(df)) nrow(df) else 0
+        cat(sprintf("  [BENCHMARK] Terms found                  : %d\n", n_terms_sl))
+        cat("╚══════════════════════════════════════════════════════════════╝\n")
+        
         resultsVal(list(included = df, excluded = EXC_empty))
       }) # end global withProgress
     })
@@ -747,7 +857,18 @@ mod_metaEnrichGO_server <- function(id) {
           ), br(),
           uiOutput(ns("resultsDotplotContainer")), 
           br(),
-          uiOutput(ns("downloadPlotUI")))}
+          uiOutput(ns("downloadPlotUI")),
+          
+          # --- OUTPUT REPORT ---
+          tags$hr(style = "margin-top: 28px;"),
+          tags$h5("Output Report",
+                  style = "font-weight: 600; color: #444; margin-bottom: 12px;"),
+          tags$p("Download a summary of the parameters used and the combined analysis figures.",
+                 style = "font-size: 0.9em; color: #666; margin-bottom: 12px;"),
+          fluidRow(
+            column(6, uiOutput(ns("downloadParamsUI_combined"))),
+            column(6, uiOutput(ns("downloadReportUI_combined")))
+          ), br())}
       
       # --- PESTAÑAS INDIVIDUALES ---
       for (nm in list_names) {
@@ -762,7 +883,18 @@ mod_metaEnrichGO_server <- function(id) {
           ), br(),
           uiOutput(ns(paste0("resultsDotplotContainer_ind_", safe))),
           br(),
-          uiOutput(ns(paste0("downloadPlotUI_ind_", safe))))}
+          uiOutput(ns(paste0("downloadPlotUI_ind_", safe))),
+          
+          # --- OUTPUT REPORT ---
+          tags$hr(style = "margin-top: 28px;"),
+          tags$h5("Output Report",
+                  style = "font-weight: 600; color: #444; margin-bottom: 12px;"),
+          tags$p(paste("Download a summary of the parameters used and the figures for dataset:", nm),
+                 style = "font-size: 0.9em; color: #666; margin-bottom: 12px;"),
+          fluidRow(
+            column(6, uiOutput(ns(paste0("downloadParamsUI_ind_", safe)))),
+            column(6, uiOutput(ns(paste0("downloadReportUI_ind_", safe))))
+          ), br())}
       
       do.call(tabsetPanel, c(id = ns("dynamicResults"), tabs))})
     
@@ -840,22 +972,19 @@ mod_metaEnrichGO_server <- function(id) {
         plot_id  <- paste0("resultsDotplot_ind_", safe)
         csv_id   <- paste0("downloadTableCSV_ind_", safe)
         tsv_id   <- paste0("downloadTableTSV_ind_", safe)
-        html_id  <- paste0("downloadPlotHTML_ind_", safe)
-        png_id   <- paste0("downloadPlotPNG_ind_", safe)
-        jpg_id   <- paste0("downloadPlotJPG_ind_", safe)
+        # Plot download IDs (HTML/PNG/JPG/PDF/SVG) are generated inside
+        # plot_download_dropdown_ui() / register_plot_downloads() via id_suffix.
         dropdown_ui_id <- paste0("downloadPlotUI_ind_", safe)
         
         local({
-          df_local  <- df
-          nm_local  <- nm
-          tid <- table_id
-          pid <- plot_id
-          cid <- csv_id
+          df_local   <- df
+          nm_local   <- nm
+          safe_local <- safe       # captured for use inside helper callbacks
+          tid    <- table_id
+          pid    <- plot_id
+          cid    <- csv_id
           cid_ui <- container_id
-          sid <- tsv_id
-          hid <- html_id
-          pid2 <- png_id
-          jid <- jpg_id
+          sid    <- tsv_id
           drop_ui <- dropdown_ui_id
           
           output[[tid]] <- DT::renderDataTable({
@@ -1000,50 +1129,44 @@ mod_metaEnrichGO_server <- function(id) {
                           file, row.names = FALSE, sep = "\t")})
           
           output[[drop_ui]] <- renderUI({
-            shinyWidgets::dropdownButton(
-              label = "Download Plot",
-              icon = icon("download"),
-              circle = FALSE,
-              status = "secondary",
-              width = "200px",
-              tags$h5("Select format"),
-              downloadButton(ns(hid), "HTML", class = "btn-block"),
-              downloadButton(ns(pid2), "PNG", class = "btn-block"),
-              downloadButton(ns(jid),  "JPG", class = "btn-block"))})
+            plot_download_dropdown_ui(
+              ns,
+              base_id   = "downloadPlot",
+              id_suffix = paste0("_ind_", safe_local),
+              label     = "Download Plot",
+              width     = "200px"
+            )
+          })
           
-          output[[hid]] <- downloadHandler(
-            filename = function()
-              paste0("MetaEnrichGO_plot_", gsub("[^A-Za-z0-9\\-]", "_", nm_local),
-                     "_", Sys.Date(), ".html"),
-            content = function(file) {
+          # Register PNG/JPG/PDF/SVG handlers + custom HTML handler through helper.
+          # filename_prefix is a function so it can include the (sanitised) dataset name.
+          # id_suffix matches the UI suffix, producing IDs like downloadPlotPNG_ind_<safe>.
+          # PDF/SVG use A4 landscape width with proportional height.
+          register_plot_downloads(
+            output          = output,
+            base_id         = "downloadPlot",
+            id_suffix       = paste0("_ind_", safe_local),
+            plot_reactive   = plot_obj_ind,
+            filename_prefix = function() {
+              paste0("MetaEnrichGO_plot_",
+                     gsub("[^A-Za-z0-9\\-]", "_", nm_local))
+            },
+            width           = 12.5,
+            height          = function() max(8, input$nPlotTerms * 0.35),
+            dpi             = 600,
+            pdf_width       = 11.69,   # A4 landscape
+            pdf_height      = function() round(max(8, input$nPlotTerms * 0.35) * (11.69 / 12.5), 2),
+            html_content_fn = function(file) {
               plot_h_px <- max(600, input$nPlotTerms * 25)
-              plt <- ggplotly(plot_obj_ind(), 
-                              height = plot_h_px, 
-                              width = 1200, 
+              plt <- ggplotly(plot_obj_ind(),
+                              height  = plot_h_px,
+                              width   = 1200,
                               tooltip = "text")
               plt <- htmlwidgets::prependContent(plt, tags$style(HTML(paste0(
                 ".plotly { height: ", plot_h_px, "px !important; width: 1200px !important; }"))))
-              
-              htmlwidgets::saveWidget(plt, file, selfcontained = TRUE)})
-          output[[pid2]] <- downloadHandler(
-            filename = function()
-              paste0("MetaEnrichGO_plot_", gsub("[^A-Za-z0-9\\-]", "_", nm_local),
-                     "_", Sys.Date(), ".png"),
-            content = function(file) {
-              plot_h_in <- max(8, input$nPlotTerms * 0.35)
-              ggsave(file, plot = plot_obj_ind(),
-                     device = "png", width = 12.5, height = plot_h_in,
-                     units = "in", dpi = 96)})
-          
-          output[[jid]] <- downloadHandler(
-            filename = function()
-              paste0("MetaEnrichGO_plot_", gsub("[^A-Za-z0-9\\-]", "_", nm_local),
-                     "_", Sys.Date(), ".jpg"),
-            content = function(file) {
-              plot_h_in <- max(8, input$nPlotTerms * 0.35)
-              ggsave(file, plot = plot_obj_ind(),
-                     device = "jpeg", width = 12.5, height = plot_h_in,
-                     units = "in", dpi = 96)})})}})
+              htmlwidgets::saveWidget(plt, file, selfcontained = TRUE)
+            }
+          )})}})
     
     
     #-----------------------------------------------------------------------
@@ -1284,42 +1407,33 @@ mod_metaEnrichGO_server <- function(id) {
     # Combined plot downloads UI
     output$downloadPlotUI <- renderUI({
       req(resultsVal()$included)
-      shinyWidgets::dropdownButton(
-        label = "Download Plot",
-        icon = icon("download"),
-        circle = FALSE,
-        status = "secondary",
-        width = "300px",
-        tags$h4("Download Format"),
-        downloadButton(ns("downloadPlotHTML"), "HTML", class = "btn-block"),
-        downloadButton(ns("downloadPlotPNG"), "PNG",   class = "btn-block"),
-        downloadButton(ns("downloadPlotJPG"), "JPG",   class = "btn-block"))})
+      plot_download_dropdown_ui(ns, "downloadPlot", label = "Download Plot")
+    })
     
-    output$downloadPlotHTML <- downloadHandler(
-      filename = function() paste0("MetaEnrichGO_plot_", Sys.Date(), ".html"),
-      content = function(file) {
+    # HTML keeps custom logic (forced 1200px width + pinned height via prependContent).
+    # PNG/JPG/PDF/SVG use dynamic height = max(8, nPlotTerms * 0.35) inches.
+    # PDF/SVG use A4 landscape width with proportional height.
+    register_plot_downloads(
+      output          = output,
+      base_id         = "downloadPlot",
+      plot_reactive   = plot_obj,
+      filename_prefix = "MetaEnrichGO_plot",
+      width           = 12.5,
+      height          = function() max(8, input$nPlotTerms * 0.35),
+      dpi             = 600,
+      pdf_width       = 11.69,   # A4 landscape
+      pdf_height      = function() round(max(8, input$nPlotTerms * 0.35) * (11.69 / 12.5), 2),
+      html_content_fn = function(file) {
         plot_h_px <- max(600, input$nPlotTerms * 25)
-        plt <- ggplotly(plot_obj(), 
-                        height = plot_h_px, 
-                        width = 1200, 
+        plt <- ggplotly(plot_obj(),
+                        height  = plot_h_px,
+                        width   = 1200,
                         tooltip = "text")
         plt <- htmlwidgets::prependContent(plt, tags$style(HTML(paste0(
           ".plotly { height: ", plot_h_px, "px !important; width: 1200px !important; }"))))
-        htmlwidgets::saveWidget(plt, file, selfcontained = TRUE)})
-    
-    output$downloadPlotPNG <- downloadHandler(
-      filename = function() paste0("MetaEnrichGO_plot_", Sys.Date(), ".png"),
-      content = function(file) {
-        plot_h_in <- max(8, input$nPlotTerms * 0.35)
-        ggsave(file, plot = plot_obj(), device = "png", 
-               width = 12.5, height = plot_h_in, units = "in", dpi = 96)})
-    
-    output$downloadPlotJPG <- downloadHandler(
-      filename = function() paste0("MetaEnrichGO_plot_", Sys.Date(), ".jpg"),
-      content = function(file) {
-        plot_h_in <- max(8, input$nPlotTerms * 0.35)
-        ggsave(file, plot = plot_obj(), device = "jpeg", 
-               width = 12.5, height = plot_h_in, units = "in", dpi = 96)})
+        htmlwidgets::saveWidget(plt, file, selfcontained = TRUE)
+      }
+    )
     
     
     
@@ -1938,7 +2052,324 @@ NBDY\tCytoplasm</pre>')
       return(TRUE)}
     
     
+    #---------------------------------------------------------------------------
+    # REPRODUCIBILITY: Export / Import parameters + HTML report
+    #---------------------------------------------------------------------------
     
+    METAENRICH_PARAM_IDS <- c(
+      "inputMethod", "pastedGenes",
+      "database", "ontology", "organism", "IDtype",
+      "metaAnalysisMethod", "termThreshold",
+      "nPlotTerms", "plotLabel", "plotType",
+      "colorLow", "colorHigh", "textSize"
+    )
     
+    METAENRICH_INPUT_TYPES <- list(
+      inputMethod = "radio", pastedGenes = "textarea",
+      database = "select", ontology = "radio",
+      organism = "select", IDtype = "select",
+      metaAnalysisMethod = "select", termThreshold = "slider",
+      nPlotTerms = "slider", plotLabel = "select", plotType = "select",
+      colorLow = "colorPickr", colorHigh = "colorPickr", textSize = "slider"
+    )
+    
+    METAENRICH_PARAM_LABELS <- c(
+      inputMethod = "Input method", pastedGenes = "Pasted gene lists",
+      database = "Database", ontology = "Ontology",
+      organism = "Organism", IDtype = "Gene ID type",
+      metaAnalysisMethod = "Meta-analysis method",
+      termThreshold = "Minimum number of datasets",
+      nPlotTerms = "Top terms in plot", plotLabel = "Plot label",
+      plotType = "Plot type", colorLow = "Plot low colour",
+      colorHigh = "Plot high colour", textSize = "Plot text size"
+    )
+    
+    metaenrich_data_block <- function() {
+      method <- input$inputMethod %||% "unknown"
+      if (isTRUE(input$useExampleData)) method <- "example"
+      compute_data_metadata(input$files, method, pasted_text = input$pastedGenes)
+    }
+    
+    metaenrich_payload <- function() {
+      build_params_payload("MetaEnrichGO", input, METAENRICH_PARAM_IDS, metaenrich_data_block())
+    }
+    
+    # ----- Clear parameters button -------------------------------------------
+    paramsLoaded_me <- reactiveVal(FALSE)
+    
+    output$clearParamsUI <- renderUI({
+      req(paramsLoaded_me())
+      actionButton(ns("clearParams"),
+                   label = tagList(icon("xmark"), " Clear loaded parameters"),
+                   class = "btn-warning btn-sm",
+                   style = "width: 100%; margin-bottom: 6px;")
+    })
+    
+    observeEvent(input$clearParams, {
+      paramsLoaded_me(FALSE)
+      shinyjs::reset("loadParams")
+      showNotification("Parameters cleared.", type = "message", duration = 4)
+    })
+    
+    # ----- SIDEBAR: Download parameters (always available) -------------------
+    output$downloadParams <- downloadHandler(
+      filename = function() paste0("MetaEnrichGO_parameters_", Sys.Date(), ".json"),
+      content  = function(file) {
+        writeLines(serialise_params_to_json(metaenrich_payload()), file, useBytes = TRUE)
+      }
+    )
+    
+    # ----- SIDEBAR: Load / restore parameters --------------------------------
+    observeEvent(input$loadParams, {
+      req(input$loadParams)
+      payload <- read_params_file(input$loadParams$datapath, expected_app = "MetaEnrichGO")
+      if (!is.null(payload$error)) {
+        showNotification(payload$error, type = "error", duration = 8); return()
+      }
+      if (!is.null(payload$warning))
+        showNotification(payload$warning, type = "warning", duration = 6)
+      res <- restore_params_to_inputs(session, payload$parameters,
+                                      input_types = METAENRICH_INPUT_TYPES)
+      paramsLoaded_me(TRUE)
+      showNotification(
+        sprintf("Restored %d parameters. Re-upload your data and click Run Analysis.",
+                length(res$applied)),
+        type = "message", duration = 8)
+      if (length(payload$data$files) > 0) {
+        file_lines <- vapply(payload$data$files, function(f)
+          sprintf("• %s  (%s rows  |  sha256: %s...)",
+                  f$name %||% "?",
+                  format(f$n_rows %||% NA, big.mark = ","),
+                  substr(f$sha256 %||% "", 1, 12)), character(1))
+        showModal(modalDialog(
+          title = "Original input data",
+          tags$p("The parameters were exported using these files:"),
+          tags$ul(lapply(file_lines, tags$li)),
+          tags$p("Please re-upload them before clicking Run Analysis."),
+          easyClose = TRUE, footer = modalButton("OK")))
+      }
+    })
+    
+    # ----- OUTPUT REPORT — Combined tab --------------------------------------
+    output$downloadParamsUI_combined <- renderUI({
+      req(resultsVal()$included)
+      downloadButton(ns("downloadParams_combined"), "Download parameters",
+                     icon = icon("file-export"), style = "width:100%;")
+    })
+    output$downloadReportUI_combined <- renderUI({
+      req(resultsVal()$included)
+      actionButton(ns("openReportModal_combined"), "Configure & Download report",
+                   icon = icon("file-lines"), class = "btn-primary", style = "width:100%;")
+    })
+    output$downloadParams_combined <- downloadHandler(
+      filename = function() paste0("MetaEnrichGO_parameters_", Sys.Date(), ".json"),
+      content  = function(file)
+        writeLines(serialise_params_to_json(metaenrich_payload()), file, useBytes = TRUE)
+    )
+    
+    observeEvent(input$openReportModal_combined, {
+      base_choices <- c(
+        "Analysis parameters"       = "params",
+        "Combined results table"    = "table_combined",
+        "Combined enrichment plot"  = "plot_combined"
+      )
+      rc <- tryCatch(runContext(), error = function(e) NULL)
+      ind_choices <- character(0)
+      if (!is.null(rc)) {
+        nms      <- names(rc$ORA_data)
+        if (is.null(nms) || length(nms) == 0)
+          nms <- paste0("List", seq_along(rc$ORA_data))
+        safe_nms <- gsub("[^[:alnum:]_]", "_", nms)
+        ind_choices <- c(
+          setNames(paste0("plot_ind_",  safe_nms), paste("Individual plot \u2014",  nms)),
+          setNames(paste0("table_ind_", safe_nms), paste("Individual table \u2014", nms))
+        )
+      }
+      all_choices <- c(base_choices, ind_choices)
+      
+      showModal(modalDialog(
+        title = "Configure report \u2014 MetaEnrichGO",
+        tags$p("Select the elements to include in the HTML report:"),
+        checkboxGroupInput(ns("reportSelection_combined"), label = NULL,
+                           choices  = all_choices,
+                           selected = unname(all_choices)),
+        footer = tagList(
+          actionButton(ns("selectAllCombined"), "Select all",
+                       class = "btn-sm btn-secondary"),
+          downloadButton(ns("downloadReport_combined"), "Generate & Download",
+                         class = "btn-primary"),
+          modalButton("Cancel"))))
+    })
+    observeEvent(input$selectAllCombined, {
+      rc <- tryCatch(runContext(), error = function(e) NULL)
+      base <- c("params", "table_combined", "plot_combined")
+      ind <- if (!is.null(rc)) {
+        nms      <- names(rc$ORA_data)
+        if (is.null(nms)) nms <- paste0("List", seq_along(rc$ORA_data))
+        safe_nms <- gsub("[^[:alnum:]_]", "_", nms)
+        c(paste0("plot_ind_",  safe_nms),
+          paste0("table_ind_", safe_nms))
+      } else character(0)
+      updateCheckboxGroupInput(session, "reportSelection_combined",
+                               selected = c(base, ind))
+    })
+    output$downloadReport_combined <- downloadHandler(
+      filename = function() paste0("MetaEnrichGO_report_", Sys.Date(), ".html"),
+      content  = function(file) {
+        sel      <- input$reportSelection_combined %||% character(0)
+        sections <- list()
+        rc       <- tryCatch(runContext(), error = function(e) NULL)
+        rv       <- resultsVal()
+        po       <- tryCatch(plot_obj(), error = function(e) NULL)
+        
+        # Height formula matching app: max(8, nPlotTerms * 0.35) inches
+        n_combined <- if (!is.null(rv$included)) min(input$nPlotTerms, nrow(rv$included)) else input$nPlotTerms
+        h_combined <- max(8, n_combined * 0.35)
+        
+        # 1. Combined plot
+        if ("plot_combined" %in% sel && !is.null(po))
+          sections[[length(sections) + 1]] <- report_plot(
+            "Combined enrichment plot", po, width_in = 12, height_in = h_combined)
+        
+        # 2. Combined table
+        if ("table_combined" %in% sel && !is.null(rv$included) && is.data.frame(rv$included))
+          sections[[length(sections) + 1]] <- report_table(
+            "Combined results", rv$included)
+        
+        # 3. Individual datasets: heading + plot + table (plot-table pairs)
+        if (!is.null(rc)) {
+          nms      <- names(rc$ORA_data)
+          if (is.null(nms)) nms <- paste0("List", seq_along(rc$ORA_data))
+          safe_nms <- gsub("[^[:alnum:]_]", "_", nms)
+          
+          for (k in seq_along(nms)) {
+            nm_k      <- nms[k]
+            safe_k    <- safe_nms[k]
+            has_plot  <- paste0("plot_ind_",  safe_k) %in% sel
+            has_table <- paste0("table_ind_", safe_k) %in% sel
+            if (!has_plot && !has_table) next
+            
+            sections[[length(sections) + 1]] <- report_heading(
+              paste("Dataset:", nm_k))
+            
+            df_k   <- rc$ORA_data[[nm_k]]
+            n_k    <- if (!is.null(df_k)) min(input$nPlotTerms, nrow(df_k)) else input$nPlotTerms
+            h_in_k <- max(8, n_k * 0.35)
+            
+            if (has_plot && !is.null(po))
+              sections[[length(sections) + 1]] <- report_plot(
+                paste("Enrichment plot —", nm_k), po, width_in = 12, height_in = h_in_k)
+            
+            if (has_table && !is.null(df_k) && is.data.frame(df_k) && nrow(df_k) > 0)
+              sections[[length(sections) + 1]] <- report_table(
+                paste("Results —", nm_k), df_k)
+          }
+        }
+        
+        render_html_report(
+          output_file      = file,
+          app_name         = "MetaEnrichGO",
+          title            = "MetaEnrichGO — Analysis Report",
+          payload          = if ("params" %in% sel) metaenrich_payload()
+          else list(meta=list(), data=list(), parameters=list()),
+          include_params   = "params" %in% sel,
+          sections         = sections,
+          parameter_labels = METAENRICH_PARAM_LABELS)
+        removeModal()
+      }
+    )
+    
+    # ----- OUTPUT REPORT — Individual tabs (dynamic) -------------------------
+    observe({
+      rc <- runContext(); req(rc)
+      ORA_list   <- rc$ORA_data
+      list_names <- names(ORA_list)
+      if (is.null(list_names) || length(list_names) == 0)
+        list_names <- paste0("List", seq_along(ORA_list))
+      
+      lapply(list_names, function(nm) {
+        safe <- gsub("[^[:alnum:]_]", "_", nm)
+        nm_l <- nm; safe_l <- safe
+        p_ui  <- paste0("downloadParamsUI_ind_",  safe_l)
+        r_ui  <- paste0("downloadReportUI_ind_",  safe_l)
+        p_dl  <- paste0("downloadParams_ind_",    safe_l)
+        m_btn <- paste0("openReportModal_ind_",   safe_l)
+        sel_i <- paste0("reportSelection_ind_",   safe_l)
+        sal_i <- paste0("selectAllInd_",          safe_l)
+        r_dl  <- paste0("downloadReport_ind_",    safe_l)
+        
+        output[[p_ui]] <- renderUI({
+          req(resultsVal()$included)
+          downloadButton(ns(p_dl), "Download parameters",
+                         icon = icon("file-export"), style = "width:100%;")
+        })
+        output[[r_ui]] <- renderUI({
+          req(resultsVal()$included)
+          actionButton(ns(m_btn), "Configure & Download report",
+                       icon = icon("file-lines"), class = "btn-primary", style = "width:100%;")
+        })
+        output[[p_dl]] <- downloadHandler(
+          filename = function()
+            paste0("MetaEnrichGO_", gsub("[^A-Za-z0-9]","_",nm_l), "_parameters_", Sys.Date(), ".json"),
+          content = function(file)
+            writeLines(serialise_params_to_json(metaenrich_payload()), file, useBytes = TRUE)
+        )
+        observeEvent(input[[m_btn]], {
+          showModal(modalDialog(
+            title = paste("Configure report -", nm_l),
+            tags$p("Select elements to include:"),
+            checkboxGroupInput(ns(sel_i), label = NULL,
+                               choices = c("Analysis parameters" = "params",
+                                           "Results table" = "table_ind",
+                                           "Enrichment plot" = "plot_ind"),
+                               selected = c("params", "table_ind", "plot_ind")),
+            footer = tagList(
+              actionButton(ns(sal_i), "Select all", class = "btn-sm btn-secondary"),
+              downloadButton(ns(r_dl), "Generate & Download", class = "btn-primary"),
+              modalButton("Cancel"))))
+        }, ignoreNULL = TRUE)
+        
+        observeEvent(input[[sal_i]], {
+          updateCheckboxGroupInput(session, sel_i,
+                                   selected = c("params", "table_ind", "plot_ind"))
+        }, ignoreNULL = TRUE)
+        
+        output[[r_dl]] <- downloadHandler(
+          filename = function()
+            paste0("MetaEnrichGO_", gsub("[^A-Za-z0-9]","_",nm_l), "_report_", Sys.Date(), ".html"),
+          content = function(file) {
+            sel      <- input[[sel_i]]
+            sections <- list()
+            rc_now   <- tryCatch(runContext(), error = function(e) NULL)
+            df_ind   <- if (!is.null(rc_now)) rc_now$ORA_data[[nm_l]] else NULL
+            po       <- tryCatch(plot_obj(), error = function(e) NULL)
+            # Height: max(8, nPlotTerms * 0.35) matching app download handlers
+            n_terms  <- if (!is.null(df_ind)) min(input$nPlotTerms, nrow(df_ind)) else input$nPlotTerms
+            h_in     <- max(8, n_terms * 0.35)
+            
+            # Plot then table
+            if ("plot_ind" %in% sel && !is.null(po))
+              sections[[length(sections) + 1]] <- report_plot(
+                paste("Enrichment plot —", nm_l), po, width_in = 12, height_in = h_in)
+            
+            if ("table_ind" %in% sel && !is.null(df_ind) &&
+                is.data.frame(df_ind) && nrow(df_ind) > 0)
+              sections[[length(sections) + 1]] <- report_table(
+                paste("Results —", nm_l), df_ind)
+            
+            render_html_report(
+              output_file      = file,
+              app_name         = "MetaEnrichGO",
+              title            = paste("MetaEnrichGO —", nm_l),
+              payload          = if ("params" %in% sel) metaenrich_payload()
+              else list(meta=list(), data=list(), parameters=list()),
+              include_params   = "params" %in% sel,
+              sections         = sections,
+              parameter_labels = METAENRICH_PARAM_LABELS)
+            removeModal()
+          }
+        )
+      })
+    })
     
   })}
