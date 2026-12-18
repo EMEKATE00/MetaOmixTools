@@ -45,12 +45,10 @@ Meta-analysis at the level of functional terms.
 
 ### Standalone apps
 
-Each tool was first developed as an independent Shiny app, and those versions are still available if you only need one of them:
+If you only need one of the tools, each one is also available as a standalone app. Both run the same module code as this suite (`modules/<tool>/` and `modules/shared/`), with a small standalone `app.R`:
 
-- [**MetaRank**](https://github.com/EMEKATE00/MetaRank) (standalone)
-- [**MetaEnrichGO**](https://github.com/EMEKATE00/MetaEnrichGO) (standalone)
-
-Note that the standalone repositories contain the **earlier (2025) versions**. This suite repository holds the current code, including the shared reproducibility features (parameter export/import, HTML reports).
+- [**MetaRank**](https://github.com/EMEKATE00/MetaRank)
+- [**MetaEnrich**](https://github.com/EMEKATE00/MetaEnrichGO) (repository name: MetaEnrichGO)
 
 ## Repository structure
 
