@@ -39,6 +39,7 @@ This comprehensive tutorial provides step-by-step instructions on how to load ra
     -   Outputs
 5.  **Shared Elements**
     -   Shared Plots
+    -   Shared Downloads
     -   Shared Enrichment Analysis
     -   Data Visualization Tab
 6.  **Background Pipeline**
@@ -74,16 +75,17 @@ This comprehensive tutorial provides step-by-step instructions on how to load ra
 -   **Post-ranking functional enrichment**:
 
     -   Enables *Over-Representation Analysis (ORA)* on the top-ranked genes.
-    -   Compatible with the *Gene Ontology (GO)*, *KEGG*, and *Reactome* databases, as well as the possibility of using custom annotations. .
+    -   Compatible with the *Gene Ontology (GO)*, *KEGG*, and *Reactome* databases, as well as the possibility of using custom annotations.
     -   Supports multiple organisms: *Homo sapiens*, *Mus musculus*, and *Rattus norvegicus*.
     -   Accepts gene identifiers in `SYMBOL`, `ENTREZID`, and `ENSEMBL` formats.
 
 -   **Interactive visualization and result export**:
 
-    -   Explore input overlap with **Heatmaps** and **UpSet plots**.
-    -   View enriched terms using interactive **Bar plots** and **Dot plots**.
+    -   Explore input overlap with **Heatmaps** and **UpSet plots**, and view enriched terms using interactive **Bar plots** and **Dot plots**.
+    -   Customize each graph in the `Data Visualisation` tab, with options to export plots in publication-ready vector formats (`.pdf`, `.svg`) or high-resolution raster images (**600 DPI** `.png/.jpg`).
     -   All result tables are interactive and downloadable in `.csv` or `.tsv` formats.
-    -   Customise each graph and table in the `Data Visualisation` tab.
+    -   **Ensure reproducibility** by downloading your analysis settings as a `.json` parameters file, which can be uploaded via the *Load parameters* button to instantly restore your session.
+    -   Generate acustomizable `.html` report that compiles your selected tables, interactive plots, and configuration parameters into a single, easily shareable document.
 
 <br>
 
@@ -264,7 +266,9 @@ DT::datatable(result_df, rownames = FALSE, options = list(pageLength = 10))
 
 ### Parameters
 
-Once the gene lists are loaded, six configuration parameters become available to customize the *RankProd* analysis. These options provide full control over how genes are filtered and ranked. You can fine-tune aspects such as ranking direction, handling of missing values, penalization of genes with low recurrence, and the minimum number of lists a gene must appear in to be considered. This flexibility ensures the meta-analysis is aligned with your experimental design and data quality.
+Before manually adjusting the settings, users can utilize the **Load parameters** option located in the *Session parameters* section of the sidebar. By uploading a `.json` file—previously downloaded from the results section of a completed analysis—the suite will instantly restore all the specific configuration settings. This feature is designed to effortlessly reproduce previous analyses and ensure strict methodological consistency.
+
+Once the gene lists are loaded (or if proceeding with a manual setup), six configuration parameters become available to customize the *RankProd* analysis. These options provide full control over how genes are filtered and ranked. You can fine-tune aspects such as ranking direction, handling of missing values, penalization of genes with low recurrence, and the minimum number of lists a gene must appear in to be considered. This flexibility ensures the meta-analysis is aligned with your experimental design and data quality.
 
 ![](images/metarank_rankprod_parameters.png){fig-align="center" width="225"}
 
@@ -462,6 +466,8 @@ datatable(df_gene_lists, rownames = FALSE)
 
 ### Parameters
 
+Before manually adjusting the settings, users can utilize the **Load parameters** option located in the *Session parameters* section of the sidebar. By uploading a `.json` file—previously downloaded from the results section of a completed analysis—the suite will instantly restore all the specific configuration settings. This feature is designed to effortlessly reproduce previous analyses and ensure strict methodological consistency.
+
 Once the gene lists are loaded, three configuration parameters become available to customize the `RobustRankAggreg` analysis. These options provide some control over how genes are filtered and ranked. You can fine-tune aspects such as selecting the aggregation method, handling of missing values, or even the minimum number of lists a gene must appear in to be considered. This flexibility ensures the meta-analysis is aligned with your experimental design and data quality.
 
 ![](images/metarank_rra_parameters.png){fig-align="center" width="225"}
@@ -541,11 +547,12 @@ A secondary table is generated and accessible via the eye icon button, also down
 
 While each method, `RankProd` or `RobustRankAggreg (RRA)`, has its own specific parameters and analysis pipeline, the app also includes a set of shared components that remain available regardless of the selected method. Among the shared functionalities, the app includes:
 
--   A set of raw data visualizations (*UpSet plot* and interactive *Heatmap*) to examine overlaps and differences between gene lists.\
--   An enrichment analysis module based on the consensus genes obtained from the ranking process, with independent outputs.\
+-   A set of raw data visualizations (*UpSet plot* and interactive *Heatmap*) to examine overlaps and differences between gene lists.
+-   An enrichment analysis module based on the consensus genes obtained from the ranking process, with independent outputs.
 -   A visualization settings panel, allowing customization of the appearance of plots and tables (such as number of terms shown, font sizes, and colors).
+-   A comprehensive download module for exporting session parameters and customizable `.html` reports.
 
-These features provide robust tools for evaluating gene list consistency, biological relevance, and presentation quality of the results.
+These features provide robust tools for evaluating gene list consistency, biological relevance, presentation quality of the results, and strictly ensuring analytical reproducibility.
 
 ### Shared Plots
 
@@ -555,7 +562,7 @@ Regardless of the selected method `RankProd` or `RobustRankAggreg (RRA)` the out
 
 The UpSet plot visualizes intersections between the input gene lists. The top panel shows the size of each intersection (i.e., how many genes are shared between specific combinations of lists), while the left panel shows the size of each individual list. This plot is particularly useful when dealing with multiple sets where traditional Venn diagrams become difficult to interpret. The features of this plot are:
 
--   The *UpSet plot* can be downloaded as `.png` or `.jpg`.
+-   The *UpSet plot* can be exported in publication-ready vector formats (`.pdf`, `.svg`) or as high-resolution raster images (`.png`, `.jpg` at **600 DPI**).
 -   Users can customize the colors of both horizontal and vertical bars.
 -   Text size (including axis labels, titles, and legends) can also be adjusted.
 -   For more details, see Section *5.2 Data Visualization Tab*.
@@ -579,7 +586,7 @@ The *heatmap* visualizes the pairwise similarity between all input gene lists. E
 
 **Features**:
 
--   The heatmap can be downloaded in `.png`, `.jpg`, or `.html` formats.
+-   The heatmap can be downloaded as an interactive **`.html`** widget, in vector formats (`.pdf`, `.svg`), or as high-resolution raster images (`.png`, `.jpg` at **600 DPI**).
 -   Users can adjust the title size, axis label size, and select among different color scales (e.g., *Viridis, Cividis, Portland*) to enhance readability and presentation (for more details, refer to section *5.2 Data Visualization Tab*).
 
 **Interpretation:**
@@ -588,15 +595,33 @@ The *heatmap* visualizes the pairwise similarity between all input gene lists. E
 -   Lower values suggest variability or dataset-specific gene composition.\
 -   This visualization helps identify outlier datasets or assess overall consistency among inputs.
 
-<iframe src="images/metarank_heatmap.html" style="width:100%; height:500px;" frameborder="0"></iframe>
-
-<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 8: Pairwise Similarity Heatmap. Interactive visualization displaying the proportion of shared genes between the four example datasets.</p>
+![](images/example2_metarank_heatmap.png){fig-align="center"}
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 8: Pairwise Similarity Heatmap. Visualization of shared genes between the four example datasets.</p>
 
 ::: callout-note
 
-This heatmap is fully interactive. Users can zoom in on specific regions, hover over individual cells to see detailed information (such as gene ID, list name, and rank/value), and explore patterns in greater detail. This interactivity enhances the ability to identify key trends and outliers within the data.
+This heatmap can be fully interactive in `.html` format. Users can zoom in on specific regions, hover over individual cells to see detailed information (such as gene ID, list name, and rank/value), and explore patterns in greater detail. This interactivity enhances the ability to identify key trends and outliers within the data.
 
 :::
+
+<br>
+
+### Shared Downloads
+
+To guarantee strict reproducibility and facilitate the dissemination of results, *MetaRank* provides a unified download module located at the bottom of the results section. This panel empowers users to archive their exact analysis state and generate comprehensive, customized reports.
+
+-   **Session Parameters (`.json`):** By clicking the *Download parameters* button, users export a structured `.json` file containing the exact configuration of their analysis. This includes all selected algorithms, thresholds, graphical settings, and metadata identifying the input files. This file can be uploaded via the *Load parameters* button in the sidebar to instantly restore the session in the future.
+-   **Customizable `.html` Report:** The *Configure & Download report* feature generates a self-contained, interactive `.html` document. A dynamic set of checkboxes allows users to tailor the report's content to their specific needs, ensuring they only export the relevant data. Selectable modules include:
+    -   Analysis Parameters
+    -   MetaRank results table
+    -   UpSet Plot
+    -   Combined heatmap
+    -   Enrichment Results Table
+    -   Enrichment Dot Plot / Bar Plot
+
+![](images/metarank_downloads_module.png){fig-align="center" width="500"}
+
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 9: Shared Downloads Module. Interface for exporting session parameters and configuring the custom `.html` report via content selection checkboxes.</p>
 
 <br>
 
@@ -608,7 +633,7 @@ All genes from the consensus list can be used for enrichment, providing a flexib
 
 ![](images/metarank_enrich.png){fig-align="center" width="200"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 9: Enrichment Analysis Parameters. Configuration panel for performing Over-Representation Analysis (ORA) on the top-ranked genes from the consensus results.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 10: Enrichment Analysis Parameters. Configuration panel for performing Over-Representation Analysis (ORA) on the top-ranked genes from the consensus results.</p>
 
 #### Number of genes
 
@@ -652,7 +677,7 @@ This upload modal provides functionality for importing personalized annotation f
 
 ![](images/metarank_anno_info.png){fig-align="center" width="500" height="600"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 10: Custom Annotation File Structure. Information window displaying the required formatting guidelines and an example for uploading personalized annotation files.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 11: Custom Annotation File Structure. Information window displaying the required formatting guidelines and an example for uploading personalized annotation files.</p>
 
 The example below presents the personalized annotation file used in this case:
 
@@ -733,11 +758,11 @@ Conversely, in analyses employing personalized annotations, where the annotated 
 
 ##### Enrichment Plot
 
-The data resulting from the meta-analysis and summarized in the main results table is also represented visually through interactive plots. These plots provide a complementary overview of enriched terms and support intuitive interpretation of the results with this following features:
+The data resulting from the meta-analysis and summarized in the main results table is also represented visually through interactive plots. These plots provide a complementary overview of enriched terms and support intuitive interpretation of the results with the following features:
 
--   Two plot type are available: *Dot Plot* and *Bar Plot*, both depicting the number of genes associated with each term (`gene count`) and their corresponding adjusted p-values (`p.adjust`). The color scale can be customized to reflect statistical significance.
+-   Two plot types are available: *Dot Plot* and *Bar Plot*, both depicting the number of genes associated with each term (`gene count`) and their corresponding adjusted p-values (`p.adjust`). The color scale can be customized to reflect statistical significance.
 -   Tooltips appear on hover, displaying key information such as the full term or pathway `name`, `GeneCount`, and `adjusted p-value`, enhancing interpretability.
--   Download Options include `.png`, `.jpg`, or `.html` (interactive) formats, allowing users to export plots for presentations or further analysis.
+-   Download options include publication-ready vector formats (`.pdf`, `.svg`), high-resolution raster images (`.png`, `.jpg` at **600 DPI**), or interactive `.html` formats, allowing users to export plots for presentations or further analysis.
 
 ::: callout-note
 
@@ -751,21 +776,14 @@ Table-Plot reactivity ensures consistency. For example, filtering the results ta
 
 ![](images/metarank_dot.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 11: Enrichment Dot Plot. Visualization of significant terms where dot size corresponds to gene count and color indicates statistical significance.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 12: Enrichment Dot Plot. Visualization of significant terms where dot size corresponds to gene count and color indicates statistical significance.</p>
 
 ###### Barplot
 
 ![](images/metarank_plot.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 12px;">Figure 12: Enrichment Bar Plot. Graphical representation of top enriched terms showing the number of associated genes and their significance levels.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 12px;">Figure 13: Enrichment Bar Plot. Graphical representation of top enriched terms showing the number of associated genes and their significance levels.</p>
 
-###### Interactive
-
-<iframe src="images/metarank_bar_html.html" style="width:100%; height:500px;" frameborder="0">
-
-</iframe>
-
-<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 13: Interactive Enrichment Visualization. Dynamic plot allowing real-time data exploration, shown here with simplified Term ID labels for improved readability.</p>
 
 :::
 

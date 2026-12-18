@@ -6,7 +6,7 @@ format:
     toc-depth: 3
     number-sections: false
     theme: cosmo
-    self-contained: false
+    self-contained: true
 ---
 
 
@@ -42,20 +42,20 @@ body {
 
 4. What download formats are available for graphics and tables? <button class="btn btn-sm btn-outline-primary rounded-pill ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2" style="float: right;">Show Answer</button>  
    <div class="collapse mt-2 mb-4" id="faq2"><div class="card card-body">
-   You can export graphics in PNG, JPG, or HTML. PNG offers transparent backgrounds for publications, JPG has a solid background, and HTML provides interactive plots. Tables are available in CSV or TSV, ready to use in tools like Excel, R, or Python.
+   You can export graphics in PNG, JPG, SVG, PDF or HTML. PNG offers transparent backgrounds for publications, JPG has a solid background (both with a 600 DPI) and HTML provides interactive plots. Tables are available in CSV or TSV, ready to use in tools like Excel, R, or Python.
    </div></div>
 
 <div style="height: 10px;"></div>
 
 5. How does the customization of graphics and tables work? <button class="btn btn-sm btn-outline-primary rounded-pill ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5" style="float: right;">Show Answer</button>  
    <div class="collapse mt-2 mb-4" id="faq5"><div class="card card-body">
-   Each module includes a panel where you can filter table columns and adjust graph settings like colors, fonts, and size. In MetaEnrichGO, you can also select how many terms to display. All changes update instantly, and charts reflect filtered table content automatically.
+   Each module includes a panel where you can filter table columns and adjust graph settings like colors, fonts, and size. In MetaEnrich, you can also select how many terms to display. All changes update instantly, and charts reflect filtered table content automatically.
    </div></div>
 
 ## Tool Usage and Technical Questions
 
 6. Is the enrichment method used in both tools the same?
-  <button class="btn btn-sm btn-outline-primary rounded-pill ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="false" aria-controls="faq1" style="float: right;"> Show Answer </button> <div class="collapse mt-2 mb-4" id="faq1"> <div class="card card-body"> Both tools use the same annotation sources, but their analytical approaches differ. MetaRank generates a single consensus gene list based on ranking agreement across inputs, and performs enrichment on the top 100 genes. MetaEnrichGO, in contrast, analyzes all genes from all input lists and applies an additional meta-analysis step to combine p-values across results. As a result, MetaEnrichGO outputs include an appearance column indicating in how many input files each gene associated with a term was found, while MetaRank focuses on genes selected through consensus ranking. </div> </div>
+  <button class="btn btn-sm btn-outline-primary rounded-pill ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="false" aria-controls="faq1" style="float: right;"> Show Answer </button> <div class="collapse mt-2 mb-4" id="faq1"> <div class="card card-body"> Both tools use the same annotation sources, but their analytical approaches differ. MetaRank generates a single consensus gene list based on ranking agreement across inputs, and performs enrichment on the top 100 genes. MetaEnrich, in contrast, analyzes all genes from all input lists and applies an additional meta-analysis step to combine p-values across results. As a result, MetaEnrich outputs include an appearance column indicating in how many input files each gene associated with a term was found, while MetaRank focuses on genes selected through consensus ranking. </div> </div>
 
 <div style="height: 10px;"></div>
 
@@ -80,9 +80,9 @@ body {
 
 <div style="height: 10px;"></div>
 
-10. What is the meta-analysis method used in MetaEnrichGO? <button class="btn btn-sm btn-outline-primary rounded-pill ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#faq10" aria-expanded="false" aria-controls="faq10" style="float: right;">Show Answer</button>  
+10. What is the meta-analysis method used in MetaEnrich? <button class="btn btn-sm btn-outline-primary rounded-pill ms-2" type="button" data-bs-toggle="collapse" data-bs-target="#faq10" aria-expanded="false" aria-controls="faq10" style="float: right;">Show Answer</button>  
    <div class="collapse mt-2 mb-4" id="faq10"><div class="card card-body">
-   The meta-analysis method in MetaEnrichGO combines p-values from multiple enrichment analyses to provide a more robust evaluation of the biological term relevance. It uses a statistical technique to combine results from different gene lists, allowing the identification of common terms that are significantly enriched across all lists. This approach improves the accuracy of the analysis by reducing the bias that might arise from variability between different datasets.
+   The meta-analysis method in MetaEnrich combines p-values from multiple enrichment analyses to provide a more robust evaluation of the biological term relevance. It uses a statistical technique to combine results from different gene lists, allowing the identification of common terms that are significantly enriched across all lists. This approach improves the accuracy of the analysis by reducing the bias that might arise from variability between different datasets.
    </div></div>
 
 

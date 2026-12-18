@@ -1,5 +1,5 @@
 ---
-title: "MetaEnrichGO Practical Example"
+title: "MetaEnrich Practical Example"
 format:
   html:
     toc: true
@@ -20,7 +20,7 @@ body {
 
 ------------------------------------------------------------------------
 
-This document provides guided, step-by-step examples illustrating how to use *MetaEnrichGO* for functional enrichment analysis across multiple gene lists. It aims to demonstrate both basic and advanced functionalities of the tool through practical workflows. The structure of the document is as follows:
+This document provides guided, step-by-step examples illustrating how to use *MetaEnrich* for functional enrichment analysis across multiple gene lists. It aims to demonstrate both basic and advanced functionalities of the tool through practical workflows. The structure of the document is as follows:
 
 1.  **Overview**
 2.  **Basic Example**: KEGG Enrichment with one Pasted list
@@ -40,7 +40,7 @@ This document provides guided, step-by-step examples illustrating how to use *Me
 
 Two example use cases are presented:
 
-1.  **Basic Example** — Performs enrichment against *KEGG pathways* using a custom list of human genes pasted directly into the tool. This example highlights the core functionality of *MetaEnrichGO* and the steps required for a quick analysis and download of key results.
+1.  **Basic Example** — Performs enrichment against *KEGG pathways* using a custom list of human genes pasted directly into the tool. This example highlights the core functionality of *MetaEnrich* and the steps required for a quick analysis and download of key results.
 
 2.  **Advanced Example** — Focuses on enrichment using the *GO Biological Process ontology*, employing example gene lists with stricter filtering criteria. It showcases table-to-plot interactivity, filtered result exploration, and extended visualization features.
 
@@ -182,7 +182,7 @@ Since a single list was used, no terms were excluded.
 
 -   Downloaded as a static `png` image.
 
-![](images/metaenrichgo_example1dot.png){fig-align="center"}
+![](www/images/metaenrichgo_example1dot.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 1: Basic Analysis Dot Plot. Static visualization of the top 20 enriched pathways, where dot properties correspond to statistical significance and gene count.</p>
 
@@ -310,31 +310,31 @@ Alongside the overall results table, a separate table is created for each input 
 
 ##### Combined
 
-![](images/combined.png){fig-align="center"}
+![](www/images/combined.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 2: Combined Meta-Analysis Results. Consensus table displaying the aggregated enrichment terms, including combined p-values and recurrence counts across the four study datasets.</p>
 
 ##### genes1.txt
 
-![](images/genes1.png){fig-align="center"}
+![](www/images/genes1.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 3: Individual Analysis: Dataset 1. Independent enrichment results for the 'genes1.txt' list, displaying term significance specific to this study.</p>
 
 ##### genes2.txt
 
-![](images/genes2.png){fig-align="center"}
+![](www/images/genes2.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 4: Individual Analysis: Dataset 2. Independent enrichment results for the 'genes2.txt' list, displaying term significance specific to this study.</p>
 
 ##### genes3.txt
 
-![](images/genes3.png){fig-align="center"}
+![](www/images/genes3.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 5: Individual Analysis: Dataset 3. Independent enrichment results for the 'genes3.txt' list, displaying term significance specific to this study.</p>
 
 ##### genes4.txt
 
-![](images/genes4.png){fig-align="center"}
+![](www/images/genes4.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 6: Individual Analysis: Dataset 4. Independent enrichment results for the 'genes4.txt' list, displaying term significance specific to this study.</p>
 
@@ -345,7 +345,7 @@ Alongside the overall results table, a separate table is created for each input 
 
 In this example, filtering was applied to exclude terms that appeared fewer than three times in the dataset. The information that was excluded from the main table is displayed here.
 
-![](images/metaenrichgo_example.png){fig-align="center"}
+![](www/images/metaenrichgo_example.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 7: Excluded Terms Table. Displaying enrichment terms that did not meet the minimum recurrence threshold (appearance in < 3 datasets), providing transparency regarding data excluded from the final consensus.</p>
 
@@ -363,8 +363,18 @@ The terms displayed in this table only reflect exclusions based on the minimum d
 
 -   The plot is exported as a `html` file, providing dynamic interactivity with hover tooltips.
 
-<iframe src="images/MetaEnrichGO_plot_2025-05-08.html" style="width:100%; height:500px;" frameborder="0">
-</iframe>
+
+```{r}
+#| echo: false
+# Leemos el archivo HTML como texto plano
+contenido_html <- paste(readLines("www/MetaEnrichGO_plot_2025-05-08.html", warn = FALSE), collapse = "\n")
+
+# Lo inyectamos directamente en el atributo srcdoc del iframe
+htmltools::tags$iframe(
+  srcdoc = contenido_html, 
+  style = "width:100%; height:500px; border:none;"
+)
+```
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 8: Filtered Interactive Dot Plot. Dynamic visualization representing only the specific subset of terms matching the user's filter criteria (keyword 'cell' and GeneCount ≥ 20), rendered as an interactive HTML element.</p>
 

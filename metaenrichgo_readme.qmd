@@ -1,5 +1,5 @@
 ---
-title: "MetaEnrichGO Usage Instructions"
+title: "MetaEnrich Usage Instructions"
 format:
   html:
     toc: true
@@ -20,7 +20,7 @@ body {
 
 ------------------------------------------------------------------------
 
-This comprehensive tutorial explains how to use *MetaEnrichGO*, a *Shiny-based* tool for meta-analysis of functional enrichment across multiple gene lists. It covers all aspects from data input to the statistical methodology and result interpretation.
+This comprehensive tutorial explains how to use *MetaEnrich*, a *Shiny-based* tool for meta-analysis of functional enrichment across multiple gene lists. It covers all aspects from data input to the statistical methodology and result interpretation.
 
 1.  **Overview**
 2.  **Inputs**
@@ -43,6 +43,7 @@ This comprehensive tutorial explains how to use *MetaEnrichGO*, a *Shiny-based* 
     -   Plot Output
         -   Dotplot
         -   Barplot
+    -   Reproducibility & Reports
 6.  **Background Pipeline**
 7.  **Best Practices**
 8.  **Troubleshooting**
@@ -51,7 +52,7 @@ This comprehensive tutorial explains how to use *MetaEnrichGO*, a *Shiny-based* 
 
 ## Overview
 
-*MetaEnrichGO* facilitates functional enrichment analysis for lists of genes derived from meta-omics experiments. Its key features include:
+*MetaEnrich* facilitates functional enrichment analysis for lists of genes derived from meta-omics experiments. Its key features include:
 
 -   Multiple input modes (`upload`, `paste`, `example data`).
 -   Selection of functional databases: *Gene Ontology (GO), Kyoto Encyclopedia of Genes and Genomes (KEGG)*, *Reactome* and *Personalized Annotations*.
@@ -59,9 +60,9 @@ This comprehensive tutorial explains how to use *MetaEnrichGO*, a *Shiny-based* 
 -   Application of different *p-value* combination methods (`Fisher`, `Stouffer`, `Tippett`, `Wilkinson`).
 -   Visualization through interactive tables and plots.
 
-![](images/metaenrichgo_overview.png){fig-alt="Figure 1: MetaEnrichGO overview" fig-align="center"}
+![](www/images/metaenrichgo_overview.png){fig-alt="Figure 1: MetaEnrich overview" fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 1: MetaEnrichGO Interface Overview. General view of the application dashboard highlighting input options, database selection, and analysis settings.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 1: MetaEnrich Interface Overview. General view of the application dashboard highlighting input options, database selection, and analysis settings.</p>
 
 ## Inputs
 
@@ -82,14 +83,14 @@ Many elements in the interface include helpful tooltips that appear when you hov
 
 ::: {layout-ncol=2}
 
-![](images/metaenrichgo_input.png)
+![](www/images/metaenrichgo_input.png)
 
-![](images/metaenrichgo_i.png)
+![](www/images/metaenrichgo_i.png)
 :::
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">
-Figure 2: MetaEnrichGO input interface details. 
-(a) Left: MetaEnrichGO input methods panel, allowing selection between file upload or text pasting. 
+Figure 2: MetaEnrich input interface details. 
+(a) Left: MetaEnrich input methods panel, allowing selection between file upload or text pasting. 
 (b) Right: Information displayed in the pop-up window ℹ️ regarding the expected example file format.
 </p>
 
@@ -124,9 +125,11 @@ datatable(df_gene_lists, rownames = FALSE)
 
 ## Parameters
 
+Before manually adjusting the settings, users can utilize the **Load parameters** option located in the *Session parameters* section of the sidebar. By uploading a `.json` file—previously downloaded from the results section of a completed analysis—the suite will instantly restore all the specific configuration settings. This feature is designed to effortlessly reproduce previous analyses and ensure strict methodological consistency.
+
 Once the gene lists are loaded, six parameters become available to tailor the analysis. These settings cover everything from filtering which genes are included to defining the meta-analysis method. Each option allows precise control over data pre-processing and statistical aggregation to ensure results match the experimental design.
 
-![](images/metaenrichgo_parameters.png){fig-align="center" width="225"}
+![](www/images/metaenrichgo_parameters.png){fig-align="center" width="225"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 3: Analysis Configuration Panel. Interface displaying the six adjustable parameters for customizing gene filtering, statistical aggregation, and enrichment settings.</p>
 
@@ -162,7 +165,7 @@ Selecting the appropriate ontology refines the enrichment analysis, focusing it 
 
 This upload modal provides functionality for importing personalized annotation files. It is accompanied by an information button outlining the required structure and a download button that allows retrieval of the example file in `.txt` format.
 
-![](images/metarank_personalized.png){fig-align="center" width="500" height="600"}
+![](www/images/metarank_personalized.png){fig-align="center" width="500" height="600"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 4: Custom Annotation Upload Interface. Information modal displaying the required file format specifications and providing a downloadable example template.</p>
 
@@ -267,7 +270,7 @@ The output section automatically generates one tab per uploaded file, along with
 
 ### Results Table
 
-Provides a detailed summary of enriched terms identified across the input gene sets. It supports sorting, column-based filtering, and downloads in both `csv` and `tsv` formats. Each row corresponds to a unique enrichment term, with associated statistical and contextual information.
+Provides a detailed summary of enriched terms identified across the input gene sets. It supports sorting, column-based filtering, and downloads in both `.csv` and `.tsv` formats. Each row corresponds to a unique enrichment term, with associated statistical and contextual information.
 
 #### Available columns:
 
@@ -301,7 +304,7 @@ Conversely, in analyses employing personalized annotations, where the annotated 
 
 :::
 
-![](images/metaenrichgo_resultstable.png){fig-align="center"}
+![](www/images/metaenrichgo_resultstable.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 5: Main Enrichment Results Table. Comprehensive display of the significant terms identified in the analysis, featuring statistical metrics, gene counts, and dataset contributions.</p>
 
@@ -316,19 +319,19 @@ The structure of this table differs slightly:
 -   It includes information such as the term `ID`, `Description`, `ListCount`, `ListNames`, `GeneCount` and `GeneID`.
 -   Statistical columns such as `pvalue`, `p.adjust`, or plot-related metadata are not included.
 
-The table supports interactive filtering and sorting, but column selection is not available. Downloads are limited to `tsv` format only, and reflect the entire table contents as displayed (i.e., column visibility cannot be modified).
+The table supports interactive filtering and sorting, but column selection is not available. Downloads are limited to `.tsv` format only, and reflect the entire table contents as displayed (i.e., column visibility cannot be modified).
 
-![](images/metaenrichgo_excludedtable.png){fig-align="center"}
+![](www/images/metaenrichgo_excludedtable.png){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 6: Excluded Terms Table. Secondary view displaying enrichment terms that did not meet the minimum dataset threshold, showing occurrence data without computed statistical metrics.</p>
 
 ### Plot Output
 
-The data resulting from the meta-analysis and summarized in the main results table is also represented visually through interactive plots. These plots provide a complementary overview of enriched terms and support intuitive interpretation of the results with this following features:
+The data resulting from the meta-analysis and summarized in the main results table is also represented visually through interactive plots. These plots provide a complementary overview of enriched terms and support intuitive interpretation of the results with the following features:
 
--   Two plot type are available: *Dot Plot* and *Bar Plot*, both depicting the number of genes associated with each term (`gene count`) and their corresponding adjusted p-values (`p.adjust`). The color scale can be customized to reflect statistical significance.
--   Tooltips appear on hover, displaying key information such as the full term or pathway name, GeneCount, and adjusted p-value, enhancing interpretability.
--   Download Options include `png`, `jpg`, or `html` (interactive) formats, allowing users to export plots for presentations or further analysis.
+-   Two plot types are available: *Dot Plot* and *Bar Plot*, both depicting the number of genes associated with each term (`gene count`) and their corresponding adjusted p-values (`p.adjust`). The color scale can be customized to reflect statistical significance.
+-   Tooltips appear on hover, displaying key information such as the full term or pathway `name`, `GeneCount`, and `adjusted p-value`, enhancing interpretability.
+-   Download options include publication-ready vector formats (`.pdf`, `.svg`), high-resolution raster images (`.png`, `.jpg` at 600 DPI), or interactive `.html` formats, allowing users to export plots for presentations or further analysis.
 
 ::: callout-note
 
@@ -340,21 +343,39 @@ Table-Plot reactivity ensures consistency. For example, filtering the results ta
 
 ### Dotplot
 
-![](images/metaenrichgo_dot.jpg){fig-align="center"}
+![](www/images/metaenrichgo_dot.jpg){fig-align="center"}
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 7: Enrichment Dot Plot. Visualization of significant terms where dot size corresponds to gene count and color indicates statistical significance.</p>
 
 ### Barplot
 
-![](images/metaenrichgo_bar.jpg)
+![](www/images/metaenrichgo_bar.jpg)
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 12px;">Figure 8: Enrichment Bar Plot. Graphical representation of top enriched terms showing the number of associated genes and their significance levels.</p>
 
 :::
 
+### Reproducibility & Reports
+
+To guarantee strict reproducibility and facilitate the dissemination of results, *MetaEnrich* provides a unified download module located at the bottom of the results section. This panel empowers users to archive their exact analysis state and generate comprehensive, customized reports.
+
+-   **Session Parameters (`.json`):** By clicking the *Download parameters* button, users export a structured `.json` file containing the exact configuration of their analysis. This includes all selected algorithms, databases, filtering thresholds, and metadata identifying the input files. This file can be uploaded via the *Load parameters* button in the sidebar to instantly restore the session in the future.
+-   **Customizable `.html` Report:** The *Configure & Download report* feature generates a self-contained, interactive `.html` document. A dynamic set of checkboxes allows users to tailor the report's content to their specific needs, ensuring they only export the relevant data. Because MetaEnrich analyzes multiple independent lists before combining them, the report options scale automatically. Selectable modules include:
+    -   Analysis parameters
+    -   Combined results table
+    -   Combined enrichment plot
+    -   Individual results (a specific interactive table and plot for *each* uploaded list)
+
+![](www/images/metaenrichgo_downloads_module.png){fig-align="center" width="500"}
+
+<p style="text-align: center; font-style: italic; color: #666; margin-top: -7px;">Figure 9: MetaEnrich Downloads Module. Interface for exporting session parameters and configuring the custom HTML report, showing the scalable options for individual input lists.</p>
+
+<br>
+
+
 ## Background Pipeline
 
-The *MetaEnrichGO workflow* processes input gene lists through a structured, reactive pipeline designed to ensure data integrity before performing statistical analysis and visualization. The internal logic operates as follows:
+The *MetaEnrich workflow* processes input gene lists through a structured, reactive pipeline designed to ensure data integrity before performing statistical analysis and visualization. The internal logic operates as follows:
 
 1.  **Data Ingestion and Validation**
 
@@ -377,13 +398,13 @@ The *MetaEnrichGO workflow* processes input gene lists through a structured, rea
 
     -   **Tabular Generation**: The system dynamically generates a *"Combined"* results tab along with individual tabs for each input list. The tables utilize custom *JavaScript callbacks* to render hover tooltips for column headers and format long gene lists for readability.
     -   **Visualization**: Interactive Dot plots and Bar plots are generated using `ggplot2` and converted to `plotly` objects. These visual components are fully reactive, updating in real-time based on table filtering and user-selected thresholds (e.g., *top N terms, color gradients*).
-    -   **Export Options**: Results are available for download in multiple formats, including raw data tables (`csv`, `tsv`) and high-resolution plots (`png`, `jpg`, `html`), with specific handling for *"Excluded"* terms which are downloadable separately.
+    -   **Export Options**: Results are available for download in multiple formats, including raw data tables (`.csv`, `.tsv`) and high-resolution plots (`.png`, `.jpg`, `.html`), with specific handling for *"Excluded"* terms which are downloadable separately.
 
 <br>
 
-![](images/metaenrichgo_workflow.png)
+![](www/images/metaenrichgo_workflow.png)
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 9: MetaEnrichGO Analysis Pipeline. Schematic overview of the four-stage workflow, detailing the process from data ingestion and strict validation to statistical meta-analysis and interactive visualization.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 10: MetaEnrich Analysis Pipeline. Schematic overview of the four-stage workflow, detailing the process from data ingestion and strict validation to statistical meta-analysis and interactive visualization.</p>
 
 ## Best Practices
 
@@ -435,46 +456,46 @@ In addition to the summarized issues and suggestions presented in the table abov
 
 ### Absent Input Data
 
-![](images/metaenrichgo_error_1_no_input_data.png){fig-align="center"}
+![](www/images/metaenrichgo_error_1_no_input_data.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 10: Missing Input Data. Alert modal triggered when an analysis is attempted without providing any gene lists or valid input files.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 11: Missing Input Data. Alert modal triggered when an analysis is attempted without providing any gene lists or valid input files.</p>
 
 ### Database Required
 
-![](images/metaenrichgo_error_2_no_annotation_data.png){fig-align="center"}
+![](www/images/metaenrichgo_error_2_no_annotation_data.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 11: Missing Annotation File. Error message displayed when the 'Personalized' database option is selected but the required custom annotation file has not been uploaded.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 12: Missing Annotation File. Error message displayed when the 'Personalized' database option is selected but the required custom annotation file has not been uploaded.</p>
 
 ### File Format
 
-![](images/metaenrichgo_error_3_file_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_3_file_format.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 12: File Format Validation Error. Alert displayed when uploaded files contain headers, incorrect delimiters, or unsupported file types that prevent parsing.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 13: File Format Validation Error. Alert displayed when uploaded files contain headers, incorrect delimiters, or unsupported file types that prevent parsing.</p>
 
 ### Paste Format
 
-![](images/metaenrichgo_error_4_paste_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_4_paste_format.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 13: Paste Input Formatting Error. Validation alert indicating issues with pasted text, such as missing delimiters (###) between lists or empty content.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 14: Paste Input Formatting Error. Validation alert indicating issues with pasted text, such as missing delimiters (###) between lists or empty content.</p>
 
 ### Annotation Format
 
-![](images/metaenrichgo_error_5_annotation_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_5_annotation_format.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 14: Annotation Structure Error. Validation modal triggered when the uploaded custom annotation file does not adhere to the required two-column format.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 15: Annotation Structure Error. Validation modal triggered when the uploaded custom annotation file does not adhere to the required two-column format.</p>
 
 ### Organism Error
 
 ::: {layout-ncol=2}
 
-![](images/metaenrichgo_error_6_organism_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_6_organism_format.png){fig-align="center"}
 
-![](images/metaenrichgo_error_6_2_organism_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_6_2_organism_format.png){fig-align="center"}
 
 :::
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">
-Figure 15: Validation outcomes for Gene IDs and Organism nomenclature. 
+Figure 16: Validation outcomes for Gene IDs and Organism nomenclature. 
 (a) Left: "Analysis Stopped" (Red Modal). This occurs when the error rate exceeds 50%, blocking the analysis until the input or parameters are corrected. 
 (b) Right: "ID Format Warning" (Orange Modal). This occurs when a minority of IDs are incorrect (<50%), allowing the user to ignore the mismatched genes and continue the analysis.
 </p>
@@ -486,30 +507,30 @@ Figure 15: Validation outcomes for Gene IDs and Organism nomenclature.
 ::: {layout-ncol=2}
 
 
-![](images/metaenrichgo_error_7_geneid_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_7_geneid_format.png){fig-align="center"}
 
-![](images/metaenrichgo_error_7_2_geneid_format.png){fig-align="center"}
+![](www/images/metaenrichgo_error_7_2_geneid_format.png){fig-align="center"}
 
 
 :::
 
 <p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">
-Figure 16: Validation outcomes for Gene IDs. 
+Figure 17: Validation outcomes for Gene IDs. 
 (a) Left: "Analysis Stopped" (Red Modal). This occurs when the error rate exceeds 50% (e.g., using Ensembl IDs when "SYMBOL" is selected), blocking the analysis until the input or parameters are corrected. 
 (b) Right: "ID Format Warning" (Orange Modal). This occurs when a minority of IDs are incorrect (<50%), allowing the user to ignore the mismatched genes and continue the analysis.
 </p>
 
 ### Mapping Failure
 
-![](images/metaenrichgo_error_8_no_mapping.png){fig-align="center"}
+![](www/images/metaenrichgo_error_8_no_mapping.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 17: Database Mapping Failure. Error modal indicating that while the input text is valid, none of the provided gene identifiers could be mapped to the selected functional database.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 18: Database Mapping Failure. Error modal indicating that while the input text is valid, none of the provided gene identifiers could be mapped to the selected functional database.</p>
 
 ### Strict Thresholds
 
-![](images/metaenrichgo_error_9_to_strict.png){fig-align="center"}
+![](www/images/metaenrichgo_error_9_to_strict.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 18: Empty Result Set. Notification advising the user to relax filtering parameters (such as the minimum number of datasets) after the analysis yielded no significant enrichment terms.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 19: Empty Result Set. Notification advising the user to relax filtering parameters (such as the minimum number of datasets) after the analysis yielded no significant enrichment terms.</p>
 
 
 :::
