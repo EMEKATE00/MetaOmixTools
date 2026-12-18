@@ -3,7 +3,7 @@
 #           MetaOmixTools: suite of applications designed to integrate        #
 #           and analyze omics data.                                           #
 #             - MetaRank: Meta-analysis of ranked gene lists                  #
-#             - MetaEnrichGO: Functional enrichment analysis                  #
+#             - MetaEnrich: Functional enrichment analysis                    #
 #                                                                             #
 #           Authors:                                                          #
 #             - Maksym Kupchyk Tiurin,                                        #
@@ -30,12 +30,20 @@ library(processx)               # Allows running system processes in the backgro
 library(plotly)                 # Converts static graphs (ggplot2) into interactive ones (zoom, hover).
 library(R.utils)                # diverse utility functions (file handling, paths, arguments).
 library(markdown)               # Renders text written in Markdown format into HTML within the app.
+library(jsonlite)               # JSON serialisation for the parameter export/import feature.
+library(digest)                 # SHA-256 hashes of uploaded files for reproducibility metadata.
+library(base64enc)              # Embeds PNGs as base64 inside self-contained HTML reports.
 
 #------------------------------------------------------------------------------- 
 # Load Modules
 #-------------------------------------------------------------------------------
 
 options(shiny.maxRequestSize = 30 * 1024^2)
+
+# Shared helpers must be sourced BEFORE the modules that use them
+source("./modules/shared/download_helpers.R")
+source("./modules/shared/params_helpers.R")
+source("./modules/shared/report_helpers.R")
 
 source("./modules/metaenrichgo/mod_metaenrichgo.R")
 source("./modules/metarank/mod_metarank.R")
@@ -50,6 +58,65 @@ ui <- tagList(
   # --- HEAD: CSS, JS, Fuentes y GLightbox ---
   tags$head(
     includeCSS("www/style.css"),
+    
+    # Iconos de correo y GitHub posicionados en la esquina derecha del navbar
+    # Usamos CSS + HTML puro sin tocar la estructura de page_navbar
+    tags$style(HTML("
+      .mot-navbar-icons {
+        position: fixed;
+        top: 0;
+        right: 12px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        z-index: 9999;
+      }
+      .mot-navbar-icons a {
+        color: rgba(255,255,255,0.75);
+        font-size: 1.1rem;
+        padding: 6px 9px;
+        border-radius: 4px;
+        text-decoration: none;
+        transition: color 0.15s;
+      }
+      .mot-navbar-icons a:hover {
+        color: #ffffff;
+        background: rgba(255,255,255,0.1);
+      }
+    ")),
+    tags$div(
+      class = "mot-navbar-icons",
+      tags$a(
+        href    = "#",
+        title   = "Contact",
+        onclick = "
+          /* Find and click the Contact tab link directly via Bootstrap tab API */
+          var links = document.querySelectorAll('a[data-value=\"Contact\"], a[data-bs-target*=\"Contact\"]');
+          if (links.length > 0) { links[0].click(); }
+          else {
+            /* Fallback: trigger Shiny navigation */
+            Shiny.setInputValue('nav_goto', 'Contact', {priority: 'event'});
+          }
+          /* Close any open Bootstrap dropdown immediately */
+          document.querySelectorAll('.dropdown-menu.show').forEach(function(m) {
+            m.classList.remove('show');
+          });
+          document.querySelectorAll('.dropdown-toggle.show, .nav-link.dropdown-toggle[aria-expanded=\"true\"]').forEach(function(t) {
+            t.classList.remove('show');
+            t.setAttribute('aria-expanded', 'false');
+          });
+          return false;
+        ",
+        tags$i(class = "fa fa-envelope")
+      ),
+      tags$a(
+        href   = "https://github.com/EMEKATE00/MetaOmixTools.git",
+        title  = "GitHub",
+        target = "_blank",
+        tags$i(class = "fa fa-github")
+      )
+    ),
     
     # Google Font (Lato)
     tags$link(rel = "preconnect", href = "https://fonts.googleapis.com"),
@@ -439,46 +506,46 @@ ui <- tagList(
                 bslib::card_header("Suite Description"),
                 bslib::card_body(
                   p(style = "text-align:justify;",
-                    "MetaOmixTools is a bioinformatics suite designed for the integration and meta-analysis of omics data. The suite is composed of two main tools: ", tags$strong("MetaRank"), " and ", tags$strong("MetaEnrichGO"), ".",
+                    "MetaOmixTools is a bioinformatics suite designed for the integration and meta-analysis of omics data. The suite is composed of two main tools: ", tags$strong("MetaRank"), " and ", tags$strong("MetaEnrich"), ".",
                     br(), br(),
                     tags$strong("MetaRank"), " specialises in the meta-analysis of pre-ranked (classified) gene lists. It accepts multiple studies (weighted or unweighted) and uses methods such as RankProd or RRA to generate a consensus gene ranking. Optionally, it performs an enrichment analysis of the top genes from the final consensus.",
                     br(), br(),
-                    tags$strong("MetaEnrichGO"), " performs a meta-analysis at the functional enrichment level. It takes one or multiple unranked gene lists, performs an overrepresentation analysis (ORA) on each of them, allowing the use of known databases such as GO, KEGG, Reactome, as well as custom annotations, and then combines the p-values (e.g., Fisher's method) to identify consensus functional terms enriched across all studies."
+                    tags$strong("MetaEnrich"), " performs a meta-analysis at the functional enrichment level. It takes one or multiple unranked gene lists, performs an overrepresentation analysis (ORA) on each of them, allowing the use of known databases such as GO, KEGG, Reactome, as well as custom annotations, and then combines the p-values (e.g., Fisher's method) to identify consensus functional terms enriched across all studies."
                   )
                 )
               ),
               
               # Columna Derecha: Herramientas Apiladas
               div(class = "stacked-tools-container",
-                
-                # Tarjeta MetaRank
-                tags$div(class = "clickable-tool-card",
-                         onclick = "navigateToPanel('MetaRank')",
-
-                  div(class = "tool-card-stacked", 
-                    
-                    # Hijo 1: Contenedor de Imagen
-                    div(class = "card-img-container",
-                        tags$img(src = "images/1.png", alt = "MetaRank Visual")),
-                    
-                    # Hijo 2: Contenedor de Texto
-                    div(class = "card-body", 
-                        h3(class = "card-title", "MetaRank")))),
-                
-                # Tarjeta MetaEnrichGO (Ahora toda la tarjeta es clicable)
-                tags$div(class = "clickable-tool-card",
-                         onclick = "navigateToPanel('MetaEnrichGO')",
                   
-                  div(class = "tool-card-stacked",
-                    
-                    # Hijo 1: Contenedor de Imagen
-                    div(class = "card-img-container",
-                        tags$img(src = "images/2.png", alt = "MetaEnrichGO Visual")),
-                    
-                    # Hijo 2: Contenedor de Texto
-                    div(class = "card-body", # Usamos un DIV simple
-                        h3(class = "card-title", "MetaEnrichGO"))))
-                
+                  # Tarjeta MetaRank
+                  tags$div(class = "clickable-tool-card",
+                           onclick = "navigateToPanel('MetaRank')",
+                           
+                           div(class = "tool-card-stacked", 
+                               
+                               # Hijo 1: Contenedor de Imagen
+                               div(class = "card-img-container",
+                                   tags$img(src = "images/1.png", alt = "MetaRank Visual")),
+                               
+                               # Hijo 2: Contenedor de Texto
+                               div(class = "card-body", 
+                                   h3(class = "card-title", "MetaRank")))),
+                  
+                  # Tarjeta MetaEnrichGO (Ahora toda la tarjeta es clicable)
+                  tags$div(class = "clickable-tool-card",
+                           onclick = "navigateToPanel('MetaEnrich')",
+                           
+                           div(class = "tool-card-stacked",
+                               
+                               # Hijo 1: Contenedor de Imagen
+                               div(class = "card-img-container",
+                                   tags$img(src = "images/2.png", alt = "MetaEnrich Visual")),
+                               
+                               # Hijo 2: Contenedor de Texto
+                               div(class = "card-body", # Usamos un DIV simple
+                                   h3(class = "card-title", "MetaEnrich"))))
+                  
               ) # Fin stacked-tools-container
             ) # Fin layout_columns
           ), # Fin main-content-section
@@ -493,73 +560,67 @@ ui <- tagList(
                  div(class = "mot-fill-panel", 
                      mod_metaRank_ui("metarank1"))),
         
-        tabPanel("MetaEnrichGO", tags$div(style = "height: 60px;"),
+        tabPanel("MetaEnrich", tags$div(style = "height: 60px;"),
                  div(class = "mot-fill-panel",
                      mod_metaEnrichGO_ui("mega1"))),
         
+        # --- User Guide como pestaña independiente ---
+        tabPanel("User Guide", tags$div(style = "height: 25px;"),
+                 navlistPanel(
+                   id    = ("instructions_nav"),  
+                   widths = c(3, 9),   
+                   "User Guide",
+                   br(),
+                   tabPanel(title = "Overview",
+                            tags$iframe(
+                              src    = "overview_readme.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
+                   
+                   tabPanel(title = "MetaRank",
+                            tags$iframe(
+                              src    = "metarank_readme.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
+                   
+                   tabPanel(title = "MetaRank Example Usage",
+                            tags$iframe(
+                              src    = "metarank_example.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
+                   
+                   tabPanel(title = "MetaEnrich",
+                            tags$iframe(
+                              src    = "metaenrichgo_readme.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
+                   tabPanel(title = "MetaEnrich Example Usage",
+                            tags$iframe(
+                              src    = "metaenrichgo_example.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
+                   tabPanel(title = "Benchmarking",
+                            tags$iframe(
+                              src    = "benchmarking.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")))),
+        
         # --- Menú "About" ---
-        navbarMenu("About", 
-                   tabPanel("Instructions", tags$div(style = "height: 25px;"),
-                            navlistPanel(
-                              id    = ("instructions_nav"),  
-                              widths = c(3, 9),   
-                              "Instructions",
-                              br(),
-                              tabPanel(title = "Overview",
-                                       tags$iframe(
-                                         src    = "overview_readme.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")),
-                              
-                              tabPanel(title = "MetaRank",
-                                       tags$iframe(
-                                         src    = "metarank_readme.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")),
-                              
-                              tabPanel(title = "MetaRank Example Usage",
-                                       tags$iframe(
-                                         src    = "metarank_example.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")),
-                              
-                              tabPanel(title = "MetaEnrichGO",
-                                       tags$iframe(
-                                         src    = "metaenrichgo_readme.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")),
-                              tabPanel(title = "MetaEnrichGO Example Usage",
-                                       tags$iframe(
-                                         src    = "metaenrichgo_example.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")))),
+        navbarMenu("About",
+                   tabPanel("FAQ", tags$div(style = "height: 25px;"),
+                            tags$iframe(
+                              src    = "FAQ_readme.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
                    
-                   tabPanel("Contact", tags$div(style = "height: 25px;"),
-                            navlistPanel(
-                              id    = ("instructions_nav_contact"),
-                              widths = c(3, 9), 
-                              "Help Section",
-                              br(),
-                              tabPanel(title = "Contact us", value="Contact us",
-                                       tags$iframe(
-                                         src    = "contact.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")),
-                              
-                              tabPanel(title = "Questions & Answers", value="Q&A",
-                                       tags$iframe(
-                                         src    = "FAQ_readme.html",
-                                         width  = "100%", 
-                                         height = "900px",
-                                         style  = "border:none;")))),
-                   
-                   # --- PESTAÑA GALLERY (RESTAURADA) ---
+                   # --- PESTAÑA GALLERY ---
                    tabPanel("Gallery", tags$div(style = "height: 25px;"),
                             navlistPanel(
                               id = "instructions_nav_gallery",
@@ -581,240 +642,152 @@ ui <- tagList(
                               
                               tabPanel(title = "MetaRank",
                                        fluidRow(
-                                         # --- SECCIÓN 1: OVERVIEW & INTERFACE (De README) ---
                                          column(6, tags$a(
-                                           href = "images/metarank_overview.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_overview.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("General interface of the MetaRank module for gene ranking meta-analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                           href = "images/metarank_overview.png",
+                                           class = "glightbox", 
+                                           `data-gallery` = "gallery-metarank",
+                                           tags$img(
+                                             src = "images/metarank_overview.png", 
+                                             width = "100%", 
+                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 250px; object-fit: contain; background-color: white; display: block; margin: auto;")),
+                                           tags$p("General overview of MetaRank module.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                          
                                          column(6, tags$a(
-                                           href = "images/metarank_rankprod_input.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_rankprod_input.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Configuration of the Weighted (RankProd) input method with file upload.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
+                                           href = "images/metarank_rankprod_input.png",
+                                           class = "glightbox",
+                                           `data-gallery` = "gallery-metarank",
+                                           tags$img(
+                                             src = "images/metarank_rankprod_input.png",
+                                             width = "100%",
+                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 250px; object-fit: contain; background-color: white; display: block; margin: auto;")),
+                                           tags$p("RankProd input panel.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
                                          column(6, tags$a(
                                            href = "images/metarank_rra_input.png", class = "glightbox", `data-gallery` = "gallery-metarank",
                                            tags$img(src = "images/metarank_rra_input.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Configuration of the Unweighted (RRA) input method for ordered gene lists.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                           tags$p("Input interface for RRA analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                          
                                          column(6, tags$a(
-                                           href = "images/metarank_rp_info.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_rp_info.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Information modal detailing the RankProd score-based data format.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
+                                           href = "images/metarank_rankprod_info.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                           tags$img(src = "images/metarank_rankprod_info.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                           tags$p("Information box for RankProd mode.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
                                          column(6, tags$a(
                                            href = "images/metarank_rra_info.png", class = "glightbox", `data-gallery` = "gallery-metarank",
                                            tags$img(src = "images/metarank_rra_info.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Information modal detailing the required plain text format for RRA.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                           tags$p("Information box for RRA mode.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                          
-                                         column(6, tags$a(
-                                           href = "images/metarank_origin_info.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_origin_info.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Detailed guidance on defining the 'Origin' vector for batch correction in Advanced RankProd.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         # --- SECCIÓN 2: PARAMETERS & FILTERS (De README) ---
                                          column(6, tags$a(
                                            href = "images/metarank_rankprod_parameters.png", class = "glightbox", `data-gallery` = "gallery-metarank",
                                            tags$img(src = "images/metarank_rankprod_parameters.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Analysis settings for RankProd: ranking direction, NA management, and appearance filter.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
+                                           tags$p("RankProd parameter settings.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
                                          column(6, tags$a(
                                            href = "images/metarank_rra_parameters.png", class = "glightbox", `data-gallery` = "gallery-metarank",
                                            tags$img(src = "images/metarank_rra_parameters.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("RRA specific parameters: choice of aggregation model and list frequency threshold.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
+                                           tags$p("RRA parameter settings.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(
+                                           href = "images/metarank_rankprod_origin.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                           tags$img(src = "images/metarank_rankprod_origin.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                           tags$p("Group origin definition for RankProd.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
                                          column(6, tags$a(
                                            href = "images/metarank_enrich.png", class = "glightbox", `data-gallery` = "gallery-metarank",
                                            tags$img(src = "images/metarank_enrich.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Functional enrichment module options for post-ranking interpretation.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         # --- SECCIÓN 3: DATA VISUALIZATION TAB SETTINGS (De README) ---
+                                           tags$p("Enrichment options after ranking.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                          column(6, tags$a(
                                            href = "images/metarank_data_1.png", class = "glightbox", `data-gallery` = "gallery-metarank",
                                            tags$img(src = "images/metarank_data_1.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Table configuration: selection of ranking metrics and metadata columns.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_data_2.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_data_2.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("UpSet Plot customization: text size and bar color selection.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_data_3.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_data_3.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Heatmap visualization settings: axis labels and color scale selection.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_data_4.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_data_4.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Enrichment table settings: toggling functional annotation columns.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_data_5.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_data_5.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Enrichment plot customization: type, colors, and number of top terms.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         # --- SECCIÓN 4: TROUBLESHOOTING & ERRORS (De README) ---
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_1_no_input.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_1_no_input.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Validation error: Notification for missing input data lists.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_2_single_list.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_2_single_list.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Input error: Alert for providing fewer than two lists for meta-analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_3_file_rra.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_3_file_rra.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Format error: Mismatch in RRA input file structure (headers or commas detected).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_4_paste_rra.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_4_paste_rra.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Pasting error: Invalid formatting detected in RRA text-area input.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_5_file_rp.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_5_file_rp.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Format error: Mismatch in RankProd file (numeric scores missing).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_6_paste_rp.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_6_paste_rp.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Pasting error: Invalid numeric data or alignment in RankProd input.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_7_origin.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_7_origin.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Validation error: Origin vector length does not match input file count.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_7_2_origin.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_7_2_origin.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Batch error: Insufficient replicates within the defined Origin groups.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_8_threshold.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_8_threshold.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Filter error: Appearance threshold set higher than any actual gene recurrence.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_9_no_geness.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_9_no_geness.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Zero overlap error: No genes shared among input datasets.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_9_no_genes.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_9_no_genes.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Enrichment failure: The analysis returned no significant biological terms.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_10_no_annotation.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_10_no_annotation.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Validation error: Personalized database selected without uploading an annotation file.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_11_annotation_format.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_11_annotation_format.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Format error: Custom annotation file does not follow the required two-column structure.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_12_geneid_format.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_12_geneid_format.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Blocking error: Most identifiers do not match the selected Gene ID type.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_12_2_geneid_format.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_12_2_geneid_format.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Non-blocking warning: Some invalid identifiers detected and will be excluded.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_13_organism_format.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_13_organism_format.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Blocking error: Mismatch between gene nomenclature and selected organism.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_error_13_2_organism_format.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_error_13_2_organism_format.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Non-blocking warning: Some gene symbols do not match the selected organism's casing.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_workflow.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_workflow.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Complete MetaRank workflow: from data ingestion to final visualization.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         # --- SECCIÓN 5: RESULTS & EXAMPLES (De EXAMPLES) ---
-                                         column(6, tags$a(
-                                           href = "images/example1_metarank_excluded.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example1_metarank_excluded.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Table of genes excluded due to recurrence filters in Example 1.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example1_metarank_upset.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example1_metarank_upset.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Intersection analysis UpSet plot for Study 1 datasets.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example1_metarank_heatmap.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example1_metarank_heatmap.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Pairwise similarity heatmap showing gene overlaps in Example 1.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example2_metarank_upset.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example2_metarank_upset.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("UpSet plot for Advanced RankProd with yellow/purple custom styling.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example2_metarank_heatmap.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example2_metarank_heatmap.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Portland-scale similarity heatmap for the Advanced RankProd analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example2_metarank_enrich.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example2_metarank_enrich.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Barplot of enriched GO biological processes from consensus genes.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example3_metarank_excluded.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example3_metarank_excluded.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Table of genes excluded during RRA meta-analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example3_metarank_upset.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example3_metarank_upset.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("UpSet intersection analysis for the unweighted (RRA) datasets.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example3_metarank_heatmap.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example3_metarank_heatmap.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Heatmap showing the proportion of shared genes in Example 3.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/example3_metarank_enrich.png", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/example3_metarank_enrich.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Personalized database enrichment barplot: protein location results.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, tags$a(
-                                           href = "images/metarank_upsetplot.jpg", class = "glightbox", `data-gallery` = "gallery-metarank",
-                                           tags$img(src = "images/metarank_upsetplot.jpg", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                           tags$p("Default UpSet plot styling showing intersections across studies.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, 
-                                                tags$div(style = "border: 1px solid #ccc; border-radius: 8px; overflow: hidden; height: 400px; background: white;",
-                                                         tags$iframe(src = "images/metarank_heatmap.html", width = "100%", height = "100%", frameborder = "0")),
-                                                tags$p("Interactive similarity heatmap: explore pairwise gene list overlaps.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                         
-                                         column(6, 
-                                                tags$div(style = "border: 1px solid #ccc; border-radius: 8px; overflow: hidden; height: 400px; background: white;",
-                                                         tags$iframe(src = "images/metarank_bar_html.html", width = "100%", height = "100%", frameborder = "0")),
-                                                tags$p("Interactive Enrichment Bar Plot: dynamic tooltips and filtering.", style = "text-align: center; font-style: italic; margin-top: 5px;"))
-                                       )),
+                                           tags$p("Example data configuration (1).", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_data_2.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_data_2.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Example data configuration (2).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_data_3.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_data_3.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Example data configuration (3).", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_data_4.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_data_4.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Example data configuration (4).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_data_5.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_data_5.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Example data configuration (5).", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_error_1.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_1.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 1.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_error_2.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_2.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 2.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_error_3.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_3.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 3.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_error_4.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_4.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 4.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_error_5.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_5.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 5.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_error_6.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_6.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 6.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_error_7.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_7.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 7.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_error_8.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_8.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 8.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_error_9.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_error_9.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Error example 9.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/metarank_workflow.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_workflow.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("MetaRank full workflow.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/metarank_upsetplot.jpg", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/metarank_upsetplot.jpg", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("UpSet plot of example dataset.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/example2_metarank_upset.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/example2_metarank_upset.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("UpSet plot in Example 2.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/example1_metarank_heatmap.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/example1_metarank_heatmap.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Heatmap from Example 1.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/example2_metarank_heatmap.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/example2_metarank_heatmap.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Heatmap from Example 2.", style = "text-align: center; font-style: italic; margin-top: 5px;"))),
+                                       
+                                       fluidRow(
+                                         column(6, tags$a(href = "images/example3_metarank_enrich.png", class = "glightbox", `data-gallery` = "gallery-metarank",
+                                                          tags$img(src = "images/example3_metarank_enrich.png", width = "100%", style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Enrichment plot from Example 3.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                         column(6, tags$a(href = "images/example2_metarank_enrich.png", class = "glightbox", `data-gallery` = "gallery-metarank", tags$img(src = "images/example2_metarank_enrich.png", 
+                                                                                                                                                                           width = "100%", 
+                                                                                                                                                                           style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
+                                                tags$p("Enrichment plot from Example 2.", style = "text-align: center; font-style: italic; margin-top: 5px;")))),
                               
                               # --- CONTENIDO DE METAENRICHGO RESTAURADO ---
                               tabPanel(
-                                title = "MetaEnrichGO",
+                                title = "MetaEnrich",
                                 fluidRow(
                                   
                                   column(6, tags$a(
@@ -824,7 +797,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_overview.png", 
                                              width = "100%", 
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("General overview of the MetaEnrichGO module interface.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("General overview of MetaEnrich.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_input.png",
@@ -833,7 +806,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_input.png", 
                                              width = "100%", 
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Selection of input method: file upload (.txt/.tsv) or manual gene list pasting.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Input via file upload or text paste.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_i.png",
@@ -842,7 +815,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_i.png",
                                              width = "100%", 
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Interactive help tooltips providing details on format requirements and parameters.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Contextual information menu (i).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_parameters.png",
@@ -851,16 +824,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_parameters.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Configuration of analysis parameters: database selection, organism, and meta-analysis method.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metarank_personalized.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metarank_personalized.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Configuration panel for personalized annotations using custom user-provided files.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Functional analysis parameters.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_resultstable.png",
@@ -869,16 +833,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_resultstable.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Interactive results table showing combined p-values and term descriptions.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_excludedtable.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_excludedtable.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Table of terms excluded due to the minimum dataset frequency threshold.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Combined results table.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_dot.jpg",
@@ -887,7 +842,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_dot.jpg",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Interactive Dotplot visualization of enriched biological processes.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Dotplot of enriched GO terms.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_bar.jpg",
@@ -896,7 +851,7 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_bar.jpg",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Barplot representation of the top significant enriched terms.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Barplot of enriched GO terms.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
                                     href = "images/metaenrichgo_workflow.png",
@@ -905,184 +860,63 @@ ui <- tagList(
                                     tags$img(src = "images/metaenrichgo_workflow.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Functional workflow: from gene list input to over-representation and meta-analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Workflow diagram of the analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
-                                    href = "images/metaenrichgo_error_1_no_input_data.png",
+                                    href = "images/metaenrichgo_file_error.png",
                                     class = "glightbox",
                                     `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_1_no_input_data.png",
+                                    tags$img(src = "images/metaenrichgo_file_error.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Validation error: No input data detected before running analysis.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Input file format error.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
-                                    href = "images/metaenrichgo_error_2_no_annotation_data.png",
+                                    href = "images/metaenrichgo_paste_error.png",
                                     class = "glightbox",
                                     `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_2_no_annotation_data.png",
+                                    tags$img(src = "images/metaenrichgo_paste_error.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Validation error: Missing custom annotation file for Personalized database mode.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Text paste input error.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
-                                    href = "images/metaenrichgo_error_3_file_format.png",
+                                    href = "images/metaenrichgo_organism_error.png",
                                     class = "glightbox",
                                     `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_3_file_format.png",
+                                    tags$img(src = "images/metaenrichgo_organism_error.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Validation error: Incorrect file format or forbidden characters detected in upload.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Organism selection error.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
-                                    href = "images/metaenrichgo_error_4_paste_format.png",
+                                    href = "images/metaenrichgo_geneid_error.png",
                                     class = "glightbox",
                                     `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_4_paste_format.png",
+                                    tags$img(src = "images/metaenrichgo_geneid_error.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Validation error: Formatting issues in manually pasted gene lists (e.g., hidden tabs).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
+                                    tags$p("Gene identifier error.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
                                   
                                   column(6, tags$a(
-                                    href = "images/metaenrichgo_error_5_annotation_format.png",
+                                    href = "images/metaenrichgo_noinfo_error.png",
                                     class = "glightbox",
                                     `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_5_annotation_format.png",
+                                    tags$img(src = "images/metaenrichgo_noinfo_error.png",
                                              width = "100%",
                                              style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Validation error: Annotation file does not match the required two-column structure.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_error_6_organism_format.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_6_organism_format.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Nomenclature mismatch: Gene symbols do not match the selected organism's case format.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_error_6_2_organism_format.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_6_2_organism_format.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Warning: High percentage of genes excluded due to organism nomenclature mismatch.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_error_7_geneid_format.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_7_geneid_format.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Validation error: Input identifiers do not match the selected ID type (SYMBOL/ENTREZ/ENSEMBL).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_error_7_2_geneid_format.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_7_2_geneid_format.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Warning: Some identifiers were excluded as they didn't follow the expected ID pattern.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_error_8_no_mapping.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_8_no_mapping.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Critical error: No identifiers were successfully mapped to the selected database.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_error_9_to_strict.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_error_9_to_strict.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Filter error: No terms reached the minimum dataset frequency threshold.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_example1dot.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_example1dot.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Dot plot visualization for Basic Example: displaying the top 20 enriched KEGG pathways.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/combined.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/combined.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Combined meta-analysis results: consensus enrichment terms across all input datasets.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/genes1.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/genes1.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Individual enrichment analysis results for the first dataset (genes1.txt).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/genes2.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/genes2.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Individual enrichment analysis results for the second dataset (genes2.txt).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/genes3.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/genes3.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Individual enrichment analysis results for the third dataset (genes3.txt).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/genes4.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/genes4.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Individual enrichment analysis results for the fourth dataset (genes4.txt).", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, tags$a(
-                                    href = "images/metaenrichgo_example.png",
-                                    class = "glightbox",
-                                    `data-gallery` = "gallery-metaenrichgo",
-                                    tags$img(src = "images/metaenrichgo_example.png",
-                                             width = "100%",
-                                             style = "border: 1px solid #ccc; border-radius: 8px; height: 400px; object-fit: contain; background: white;")),
-                                    tags$p("Table of excluded terms: biological processes that did not meet the minimum recurrence threshold.", style = "text-align: center; font-style: italic; margin-top: 5px;")),
-                                  
-                                  column(6, 
-                                         tags$div(
-                                           style = "border: 1px solid #ccc; border-radius: 8px; overflow: hidden; height: 400px; background: white;",
-                                           tags$iframe(
-                                             src = "images/MetaEnrichGO_plot_2025-05-08.html",
-                                             width = "100%",
-                                             height = "100%",
-                                             frameborder = "0"
-                                           )
-                                         ),
-                                         tags$p("Interactive HTML Dot Plot: dynamic visualization with tooltips and zoom capabilities.", style = "text-align: center; font-style: italic; margin-top: 5px;")
-                                  ))
-                              ))),
+                                    tags$p("Error: no functional information available.", style = "text-align: center; font-style: italic; margin-top: 5px;")))))),
                    
+                   
+                   
+                   
+                   # --- PESTAÑA CONTACT ---
+                   tabPanel("Contact", tags$div(style = "height: 25px;"),
+                            tags$iframe(
+                              src    = "contact.html",
+                              width  = "100%", 
+                              height = "900px",
+                              style  = "border:none;")),
                    
                    tabPanel("GitHub", tags$div(style = "height: 25px;"),
                             tags$div(style = "padding: 25px; font-family: 'Segoe UI', sans-serif; line-height: 1.7; max-width: 900px; margin: auto;",
@@ -1101,7 +935,7 @@ ui <- tagList(
                                          tags$a(href = "https://maksymkupchyktiurin00.shinyapps.io/MetaRank/", 
                                                 "Launch App", target = "_blank", style = "color: #007ACC; text-decoration: none;")),
                                        tags$li(
-                                         tags$b("MetaEnrichGO: "),
+                                         tags$b("MetaEnrich: "),
                                          tags$a(href = "https://maksymkupchyktiurin00.shinyapps.io/MetaEnrichGO/", 
                                                 "Launch App", target = "_blank", style = "color: #007ACC; text-decoration: none;"))),
                                      
@@ -1115,7 +949,7 @@ ui <- tagList(
                                        tags$li(tags$b("MetaRank: "), 
                                                tags$a(href = "https://github.com/EMEKATE00/MetaRank.git", 
                                                       "GitHub Repo", target = "_blank")),
-                                       tags$li(tags$b("MetaEnrichGO: "), 
+                                       tags$li(tags$b("MetaEnrich: "), 
                                                tags$a(href = "https://github.com/EMEKATE00/MetaEnrichGO.git", 
                                                       "GitHub Repo", target = "_blank"))),
                                      
@@ -1139,24 +973,25 @@ ui <- tagList(
                                                      style = "color: white; background-color: #24292e; border: none; padding: 10px 18px; font-size: 16px; border-radius: 6px;",
                                                      shiny::icon("github"), " View Suite on GitHub")
                                      )))
-                   ) # Fin tabPanel Gallery
-      ) # Fin NavbarMenu About
+        ) # Fin tabPanel Gallery
+      ), # Fin NavbarMenu About
+      
   ), # Fin de page_navbar
   
   
   # --- FOOTER ---
   div(class = "footer-section",
-    div(class = "footer-content", 
-      div(class = "footer-left",
-          HTML("&copy; Copyright ") , paste(format(Sys.Date(), "%Y")), HTML(", MetaOmixTools."), br(), 
-          "A modern suite for integrative meta-omics analysis combining gene ranking and functional enrichment."),
-      div(class = "footer-right",
-          span("Developed by The Centro de Investigación Príncipe Felipe (CIPF)"),
-          div(class="logo-container", 
-             tags$a(href = "https://www.cipf.es/", target = "_blank",
-                    tags$img(src = "images/5.png", alt = "CIPF Logo"))))) 
-  
-    ) # Fin footer-section
+      div(class = "footer-content", 
+          div(class = "footer-left",
+              HTML("&copy; Copyright ") , paste(format(Sys.Date(), "%Y")), HTML(", MetaOmixTools."), br(), 
+              "A modern suite for integrative meta-omics analysis combining gene ranking and functional enrichment."),
+          div(class = "footer-right",
+              span("Developed by The Centro de Investigación Príncipe Felipe (CIPF)"),
+              div(class="logo-container", 
+                  tags$a(href = "https://www.cipf.es/", target = "_blank",
+                         tags$img(src = "images/5.png", alt = "CIPF Logo"))))) 
+      
+  ) # Fin footer-section
 ) # Fin div contenedor principal flex
 
 
@@ -1173,6 +1008,12 @@ server <- function(input, output, session) {
   observeEvent(input$navigateToPanel, {
     req(input$navigateToPanel)
     updateNavbarPage(session, "mot_navbar", selected = input$navigateToPanel)
+  })
+  
+  # Icono de correo en el navbar → navega a la pestaña Contact dentro de About
+  observeEvent(input$nav_goto, {
+    req(input$nav_goto)
+    updateNavbarPage(session, "mot_navbar", selected = input$nav_goto)
   })
   
 }
