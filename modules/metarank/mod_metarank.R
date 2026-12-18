@@ -42,534 +42,561 @@ mod_metaRank_ui <- function(id) {
     tags$head(
       includeCSS("./modules/metarank/www/style.css")),
     
-    page_sidebar(
+    # 1. Usamos layout_sidebar en lugar de page_sidebar
+    # layout_sidebar no crea la cabecera superior, eliminando la franja negra.
+    layout_sidebar(
       id    = ns("metarank_container"),
-      title = "MetaRank",
+      fillable = TRUE, # Importante para que ocupe el alto de la pantalla
       
-      sidebar = sidebar(width = "380px", useShinyjs(),
-                        
-                        # Select the type of analysis: 
-                        div(selectInput(
-                          inputId = ns("selectedPackage"),
-                          label   = "Select Meta-Analysis type",
-                          choices = c("Weighted (ranked by scores)"       = "Rankprodpack",
-                                      "Unweighted (simple ranked lists)"   = "RRApack"),
-                          selected = "Rankprodpack"),
-                          title = HTML(
-                            "Choose between:\n- Weighted: Gene lists are ranked based on numerical scores that represent their importance or association with a given condition. These scores could be p-values, fold-changes, or other statistical measures that quantify the relevance of each gene.\n- Unweighted: Gene lists are simply ranked by their order in different datasets, without assigning any numerical score or weight. This method assumes that the genes’ relative positions across datasets are the key factor, rather than a statistical score.\n- The Weighted method is more suitable when you have numerical data that reflects the significance of each gene. The Unweighted method is ideal for cases where you are only interested in the relative rankings of genes across different datasets."),
-                          style = "cursor: help; display: inline-block; width: 100%;"),
-                        
-                        tabsetPanel(
-                          id = ns("tabs"),
-                          
-                          # PESTAÑA 1
-                          tabPanel(title = "Analysis",
-                                   
-                                   #' @DATA_INPUT_METHODS
-                                   tags$h5("Input", style = "margin-top: 20px;"),
-                                   
-                                   radioButtons(
-                                     inputId = ns("inputMethod"),
-                                     label   = "Input Method",
-                                     choices = c("Upload Files" = "files", "Paste Genes" = "paste"),
-                                     selected = "files"),
-                                   
-                                   # Conditional: Files + Rankprodpack
-                                   #--------------------------------------------------------------
-                                   conditionalPanel(
-                                     condition = sprintf(
-                                       "input['%s'] == 'files' && input['%s'] == 'Rankprodpack'",
-                                       ns("inputMethod"), ns("selectedPackage")),
-                                     fluidRow(
-                                       column(10, fileInput(inputId   = ns("files"),
-                                                            label     = "Upload gene rankings (RP)",
-                                                            multiple  = TRUE,
-                                                            accept    = c(".txt", ".tsv", ".csv"))),
-                                       column(2, actionButton(inputId = ns("showExample"), label = "", 
-                                                              icon     = icon("info-circle", lib = "font-awesome"),
-                                                              class    = "btn-info"))),
-                                     
-                                     tags$p("Use example data?" , style = "margin-bottom: -10px; margin-top: -15px;"),
-                                     fluidRow(
-                                       column(10, div(switchInput(
-                                         inputId  = ns("useExampleData"),
-                                         onLabel  = "Yes",
-                                         offLabel = "No",
-                                         value    = FALSE),
-                                         title = HTML(
-                                           "These example human gene lists (4 studies related to lung cancer: GSE10072, GSE19188, GSE63459, GSE75037) contain gene symbols and p-values, have no headers, and include duplicates and blank lines to simulate raw data."),
-                                         style = "cursor: help;")),
-                                       column(2, downloadLink(
-                                         outputId = ns("downloadExampleRank"),
-                                         label    = icon("download"),
-                                         style    = "margin-top: 10px;")))),
-                                   
-                                   
-                                   # Condicional: Files + RRApack
-                                   #--------------------------------------------------------------
-                                   conditionalPanel(
-                                     condition = sprintf(
-                                       "input['%s'] == 'files' && input['%s'] == 'RRApack'",
-                                       ns("inputMethod"), ns("selectedPackage")),
-                                     fluidRow(
-                                       column(10, fileInput(inputId  = ns("files_rra"),
-                                                            label    = "Upload gene rankings (RRA)",
-                                                            multiple = TRUE,
-                                                            accept   = c(".txt"))),
-                                       column(2, actionButton(inputId = ns("showExampleRRA"), label = "", 
-                                                              icon    = icon("info-circle", lib = "font-awesome"),
-                                                              class   = "btn-info"))),
-                                     
-                                     tags$p("Use example data?", style = "margin-top: -15px; margin-bottom: -10px;"),
-                                     fluidRow(
-                                       column(10, div(switchInput(
-                                         inputId  = ns("useExampleData_rra"),
-                                         onLabel  = "Yes",
-                                         offLabel = "No",
-                                         value    = FALSE),
-                                         title = HTML(
-                                           "These example human gene lists (4 studies related to lung cancer: GSE10072, GSE19188, GSE63459, GSE75037) contain gene symbols only (no p-values), have no headers, include duplicates and blank lines to simulate raw data."),
-                                         style = "cursor: help;")),
-                                       column(2, downloadLink(
-                                         outputId = ns("downloadExampleRRA"),
-                                         label    = icon("download"),
-                                         style    = "margin-top: 10px;")))),
-                                   
-                                   
-                                   # Condicional: Paste + Rankprodpack
-                                   #--------------------------------------------------------------
-                                   conditionalPanel(
-                                     condition = sprintf(
-                                       "input['%s'] == 'paste' && input['%s'] == 'Rankprodpack'",
-                                       ns("inputMethod"), ns("selectedPackage")),
-                                     radioButtons(
-                                       inputId = ns("pasteFormat"),
-                                       label   = "Select Paste Format",
-                                       choices = c("CSV" = "csv", "TSV" = "tsv"),
-                                       selected = "csv"),
-                                     
-                                     conditionalPanel(
-                                       condition = sprintf("input['%s'] == 'csv'", ns("pasteFormat")),
-                                       div(
-                                         textAreaInput(
-                                           inputId     = ns("pasteText"),
-                                           label       = "Paste your data",
-                                           width       = "300px",
-                                           height      = "200px",
-                                           placeholder = "Myc,1.2e-06\nGapdh,3.5e-04\nIl2ra,0.0021\n...\n###\nGapdh,5.4e-07\nIl6,9.8e-04\nNanog,0.0062\n..."),
-                                         title = HTML("CSV Paste Format: \n- Each block must start with Gene,Stat.data header. \n- Use comma ',' as field separator and '.' as decimal point.\n- Separate multiple lists with '###' on its own line.\n- Do not use commas as decimal separators.\n- For full details, see the format instructions."),
-                                         style = "cursor: help;")),
-                                     
-                                     conditionalPanel(
-                                       condition = sprintf("input['%s'] == 'tsv'", ns("pasteFormat")),
-                                       div(
-                                         textAreaInput(
-                                           inputId     = ns("pasteText1"),
-                                           label       = "Paste your data",
-                                           width       = "300px",
-                                           height      = "200px",
-                                           placeholder = "Myc\t1.2e-06\nGapdh\t3.5e-04\nIl2ra\t0.0021\n...\n###\nGapdh\t5.4e-07\nIl6\t9.8e-04\nNanog\t0.0062\n..."),
-                                         title = HTML(
-                                           "TSV Paste Format:\n- Each block must start with 'Gene\\tStat.data' header.\n- Use tabulation '\\t' as field separator and '.' as decimal point.\n- Separate multiple lists with '###' on its own line.\n- Do not use commas or semicolons as separators.\n- For full details, see the format instructions."),
-                                         style = "cursor: help;"))),
-                                   
-                                   
-                                   # Condicional: Paste + RRApack
-                                   #--------------------------------------------------------------
-                                   conditionalPanel(
-                                     condition = sprintf(
-                                       "input['%s'] == 'paste' && input['%s'] == 'RRApack'",
-                                       ns("inputMethod"), ns("selectedPackage")),
-                                     div(
-                                       textAreaInput(
-                                         inputId     = ns("pasteText_rra"),
-                                         label       = "Paste your ranked gene lists",
-                                         width       = "300px",
-                                         height      = "200px",
-                                         placeholder = "TP53\nMYC\nEGFR\nBRCA1\n...\n###\nBRCA1\nPTEN\nMYC\n..."),
-                                       title = HTML(
-                                         "RRA Paste Format:\n- No header required; only gene symbols.\n- One gene per line, separated by '\\n'.\n- Separate multiple lists with '###' on its own line.\n- Do not include numeric values or additional columns.\n- Raw, unweighted gene rankings only."),
-                                       style = "cursor: help;")),
-                                   
-                                   tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
-                                   
-                                   
-                                   
-                                   #' @PARAMETERS
-                                   tags$h5("Parameters"),
-                                   
-                                   # -----------------------------
-                                   # Conditional: Rankprodpack
-                                   # -----------------------------
-                                   conditionalPanel(
-                                     condition = sprintf("input['%s'] == 'Rankprodpack'", ns("selectedPackage")),
-                                     
-                                     # Meta-Analysis method
-                                     div(style = "margin-top: -5px; margin-bottom: -5px;",
-                                         selectInput(
-                                           inputId = ns("RankBasedMethod"),
-                                           label   = "Rank-Based Meta-Analysis Methods",
-                                           choices = c("RankProd basic" = "rp", "RankProd advance" = "rp.adv"),
-                                           selected = "rp"),
-                                         title = HTML(
-                                           "Choose your RankProd method:\n- RankProd basic: Basic analysis without additional grouping.\n- RankProd advance: Advanced RankProd allowing an 'origin' vector to group your lists by metadata (e.g., data source, date of acquisition, technology)."),
-                                         style = "cursor: help; display: inline-block;"),
-                                     
-                                     # Origin
-                                     conditionalPanel(
-                                       condition = sprintf("input['%s'] == 'rp.adv'", ns("RankBasedMethod")),
-                                       fluidRow(
-                                         column(10, textInput(
-                                           inputId     = ns("origin"),
-                                           label       = "Origin",
-                                           placeholder = "1,1,2,2,1")),
-                                         column(2,  actionButton(
-                                           inputId     = ns("showOriginInfo"),
-                                           label       = "",
-                                           icon        = icon("info-circle", lib = "font-awesome"),
-                                           class       = "btn-info")))),
-                                     
-                                     # Minimum treshold
-                                     div(style = "margin-top: -5px; margin-bottom: -5px;",
-                                         sliderInput(
-                                           inputId = ns("gene_app_filter_rp"),
-                                           label   = "Minimum number of datasets",
-                                           min     = 1,
-                                           max     = 4,
-                                           value   = 4,
-                                           step    = 1,
-                                           ticks   = TRUE),
-                                         title = HTML(
-                                           "Gene Appearance Filter:\n - Require a gene to appear in at least this many lists.\n- E.g., if BRCA1 appears in 2/4 lists and you set this to 3, it will be excluded.\n- Setting to 2 will keep it."),
-                                         style = "cursor: help;"),
-                                     
-                                     # Ranking direction
-                                     div(
-                                       style = "margin-top: -5px; margin-bottom: -5px;",
-                                       radioButtons(
-                                         inputId  = ns("ranking_direction"),
-                                         label    = "Ranking Direction",
-                                         choices  = c(
-                                           "Ascending (lower values = better)"  = "asc",
-                                           "Descending (higher values = better)" = "desc"),
-                                         selected = "asc",
-                                         inline   = TRUE),
-                                       title = HTML("..."),
-                                       style = "cursor: help;"),
-                                     
-                                     # NA management
-                                     div(style = "margin-top: -5px; margin-bottom: -5px;",
-                                         selectInput(
-                                           inputId  = ns("NA_management"),
-                                           label    = "NA Management",
-                                           choices  = c(
-                                             "Impute NA"   = "impute",
-                                             "Ignore NA"   = "ignore",
-                                             "Penalize NA" = "penalize"),
-                                           selected = "impute"),
-                                         title = HTML(
-                                           "Missing Value Handling:\n- Impute NA: Replace missing with the gene’s median across lists (extra penalty optional).\n- Ignore NA: Analyze only present values (extra penalty optional).\n- Penalize NA: Replace missing with the worst value (no extra penalty)."),
-                                         style = "cursor: help;"),
-                                     
-                                     # Extra Penalization
-                                     conditionalPanel(
-                                       condition = sprintf(
-                                         "input['%s'] == 'impute' || input['%s'] == 'ignore'",
-                                         ns("NA_management"), ns("NA_management")),
-                                       tags$p("Apply an extra penalization?", style = "margin-bottom: -10px; margin-top: -5px;"),
-                                       div(switchInput(
-                                         inputId  = ns("extra_penalty_switch"),
-                                         onLabel  = "Yes",
-                                         offLabel = "No",
-                                         value    = FALSE),
-                                         title = HTML(
-                                           "Extra Penalization:\n- After initial ranking, adds a penalty based on missing appearances.\n- AdjustedRank = Rank + ((total_lists − Count) × (max_rank / total_lists)).\n- Genes in fewer lists receive a larger penalty."),
-                                         style = "cursor: help;"))),
-                                   
-                                   # -----------------------------
-                                   # Conditional: RRApack
-                                   # -----------------------------
-                                   conditionalPanel(
-                                     condition = sprintf("input['%s'] == 'RRApack'", ns("selectedPackage")),
-                                     
-                                     # Meta-Analysis Method
-                                     div(selectInput(
-                                       inputId = ns("rra_method"),
-                                       label   = "Aggregation Method",
-                                       choices = c(
-                                         "Robust Rank Aggregation" = "RRA",
-                                         "Min"                      = "min",
-                                         "Geometric Mean"           = "geom.mean",
-                                         "Arithmetic Mean"          = "mean",
-                                         "Median"                   = "median",
-                                         "Stuart"                   = "stuart"),
-                                       selected = "RRA"),
-                                       title = HTML(
-                                         "Aggregation Methods:\n- RRA: Probabilistic rank aggregation robust to noise.\n- Min: Takes the minimum rank across lists.\n- Geometric Mean: Geometric mean of ranks.\n- Arithmetic Mean: Arithmetic mean of ranks.\n- Median: Median of ranks.\n- Stuart: Stuart’s method for order-statistics aggregation."),
-                                       style = "cursor: help;"),
-                                     
-                                     # Minimum Treshold
-                                     div(sliderInput(
-                                       inputId = ns("gene_app_filter_rra"),
-                                       label   = "Minimum number of datasets",
-                                       min     = 1,
-                                       max     = 4,
-                                       value   = 4,
-                                       step    = 1,
-                                       ticks   = TRUE),
-                                       title = HTML(
-                                         "Gene Appearance Filter:\n- Require a gene to appear in at least this many lists.\n- E.g., setting to 2 keeps genes in ≥2/4 lists."),
-                                       style = "cursor: help;"),
-                                     
-                                     # NA managemnet
-                                     div(selectInput(
-                                       inputId = ns("rra_na_handling"),
-                                       label   = "Missing Value Handling",
-                                       choices = c(
-                                         "Ignore missing values"   = "ignore",
-                                         "Penalize missing values" = "penalize"),
-                                       selected = "ignore"),
-                                       title = HTML(
-                                         "Missing Value Handling:\n- Ignore: Proceed with only present values.\n- Penalize: Substitute missing with the worst observed rank."),
-                                       style = "cursor: help;")),
-                                   
-                                   tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
-                                   
-                                   #--------------------------------------------------------------
-                                   # Analysis options
-                                   #--------------------------------------------------------------
-                                   
-                                   #' @ENRICHMENT_ANALYSIS
-                                   tags$h5("Enrichment analysis"),
-                                   
-                                   # Selector y/n
-                                   div(checkboxInput(inputId = ns("enableEnrichment"),
-                                                     label = "Perform Enrichment Analysis?",
-                                                     value = FALSE),
-                                       title = HTML("Check this box to run an Over-Representation Analysis (ORA) on your meta-analysis results. It will take the top N genes you’ve selected (up to 100) from the consensus ranking and test for pathway or GO term enrichment."),
-                                       style = "cursor: help;"),
-                                   
-                                   conditionalPanel(
-                                     condition = sprintf("input['%s'] == true", ns("enableEnrichment")),
-                                     
-                                     # Gene number used in the analysis
-                                     div(fluidRow(column(width = 8,
-                                                         sliderInput(inputId = ns("topGenes"),
-                                                                     label   = "Number of Top Genes",
-                                                                     min     = 1,
-                                                                     max     = 100,
-                                                                     value   = 30,
-                                                                     step    = 1)),
-                                                  column(width = 4,  
-                                                         numericInput(inputId = ns("topGenes_numeric"),
-                                                                      label   = NULL,
-                                                                      value   = 30,
-                                                                      min     = 1,
-                                                                      max     = 100,
-                                                                      step    = 1)),
-                                                  
-                                                  title = HTML("Select how many of the top-ranked genes from the meta-analysis consensus list you want to use for the over-representation analysis (ORA)."),
-                                                  style = "cursor: help;")),
-                                     
-                                     # Database
-                                     selectInput(inputId = ns("oraDatabase"),
-                                                 label = "ORA Database",
-                                                 choices = c("Gene Ontology (GO)" = "go", "KEGG" = "kegg", "Reactome" = "reactome", "Personalized" = "Personalized"),
-                                                 selected = "go"),
-                                     
-                                     conditionalPanel(
-                                       condition = sprintf("input['%s'] == 'go'", ns("oraDatabase")),
-                                       
-                                       # GO Options
-                                       radioButtons(inputId = ns("ontology"),
-                                                    label = "Ontology",
-                                                    choices = c("Biological Process (BP)" = "bp",
-                                                                "Molecular Function (MF)" = "mf",
-                                                                "Cellular Component (CC)" = "cc"),
-                                                    selected = "bp")),
-                                     
-                                     # Personalized DB
-                                     conditionalPanel(
-                                       condition = sprintf("input['%s'] == 'Personalized'", ns("oraDatabase")),
-                                       fluidRow(
-                                         column(width = 10,
-                                                fileInput(
-                                                  inputId = ns("personalizedAnnotations"),  
-                                                  label = "Choose annotation file",
-                                                  multiple = FALSE,              
-                                                  accept = c(".txt", ".tsv", ".csv"))),
-                                         column(width = 2,
-                                                actionButton(
-                                                  inputId = ns("showPersonalizedInfo"),      
-                                                  label = "",
-                                                  icon = icon("info-circle", lib = "font-awesome"),
-                                                  class = "btn-info"),
-                                                br(), 
-                                                tags$div(
-                                                  downloadLink(
-                                                    outputId = ns("downloadPersonalizedExample"),
-                                                    label = icon("download"),
-                                                    style = "margin-left: 4px; font-size: 16px;"),
-                                                  style = "margin-top: 10px;")))),
-                                     
-                                     # Organism
-                                     conditionalPanel(
-                                       condition = sprintf("input['%s'] != 'Personalized'", ns("oraDatabase")),
-                                       selectInput(inputId = ns("species"),
-                                                   label = "Species",
-                                                   choices = c("Homo sapiens" = "Hsa",
-                                                               "Mus musculus" = "Mmu",
-                                                               "Rattus norvegicus" = "Rno"),
-                                                   selected = "Hsa"),
-                                       # ID Type
-                                       selectInput(inputId = ns("IDtype"),
-                                                   label = "Gene ID",
-                                                   choices = c("SYMBOL", "ENTREZID", "ENSEMBL"),
-                                                   selected = "SYMBOL")))),
-                          
-                          
-                          tabPanel(
-                            
-                            # PESTAÑA 2
-                            title = "Data Visualization", br(),
-                            
-                            #--------------------------------------------------------------------
-                            # Meta-analysis table setting
-                            #--------------------------------------------------------------------
-                            tags$h5("Meta-analysis table setting"),
-                            conditionalPanel(
-                              condition = sprintf("input['%s'] == 'Rankprodpack'", ns("selectedPackage")),
-                              checkboxGroupInput(
-                                inputId = ns("selectedColumnsResultsRP"),
-                                label = "Select Columns to Display",
-                                choices = c("GeneID", "Rank", "FileCount", "FileNames", "GenePositions", 
-                                            "RP_stat", "PFP", "pvalue", "p.adjust"),
-                                selected = c("GeneID", "Rank", "FileCount", "FileNames", "GenePositions", 
-                                             "RP_stat", "PFP", "pvalue", "p.adjust"),
-                                inline = FALSE)),
-                            
-                            conditionalPanel(
-                              condition = sprintf("input['%s'] == 'RRApack'", ns("selectedPackage")),
-                              checkboxGroupInput(
-                                inputId = ns("selectedColumnsResultsRRA"),
-                                label = "Select Columns to Display",
-                                choices = c("GeneID", "Rank", "Score", "p.adjust", "FileCount", "FileNames", "GenePositions"),
-                                selected = c("GeneID", "Rank", "Score", "p.adjust", "FileCount", "FileNames", "GenePositions"),
-                                inline = FALSE)),
-                            
-                            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
-                            
-                            # -------------------------------------------------------------------
-                            # Upset Plot Settings
-                            # -------------------------------------------------------------------
-                            
-                            tags$h5("Upset Plot Settings"),
-                            sliderInput(
-                              inputId = ns("upsetTextSize"),
-                              label   = "Upset Text Size",
-                              min     = 15,
-                              max     = 40,
-                              value   = 20),
-                            
-                            colorPickr(
-                              inputId  = ns("upsetSetsColor"),
-                              label    = "Sets Bar Color (horizontal)",
-                              selected = "#2ba915",
-                              opacity  = TRUE),
-                            
-                            colorPickr(
-                              inputId  = ns("upsetIntersectionColor"),
-                              label    = "Intersection Bar Color (vertical)",
-                              selected = "#0838a0",
-                              opacity  = TRUE),
-                            
-                            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
-                            
-                            # -------------------------------------------------------------------
-                            # Heatmap Settings
-                            # -------------------------------------------------------------------
-                            tags$h5("Heatmap Settings"),
-                            sliderInput(
-                              inputId = ns("heatmapTickSize"),
-                              label   = "Heatmap Tick Size",
-                              min     = 5,
-                              max     = 30,
-                              value   = 12),
-                            
-                            sliderInput(
-                              inputId = ns("heatmapTitleSize"),
-                              label   = "Heatmap Title Size",
-                              min     = 10,
-                              max     = 30,
-                              value   = 17),
-                            
-                            selectInput(
-                              inputId = ns("heatmapColorscale"),
-                              label   = "Heatmap Colorscale",
-                              choices = c("Viridis", "Cividis", "Portland"),
-                              selected = "Viridis"),
-                            
-                            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
-                            
-                            # -------------------------------------------------------------------
-                            # Enrichment Plot Settings (Dot/Bar Plot)
-                            # -------------------------------------------------------------------
-                            tags$h5("Enrichment table Settings"),
-                            checkboxGroupInput(
-                              inputId = ns("selectedColumnsRank"),
-                              label   = "Select Columns to Display in the Table",
-                              choices = c("ID", "Description", "GeneRatio", "BgRatio", 
-                                          "pvalue", "p.adjust", "Count", "geneID"),
-                              selected = c("ID", "Description", "GeneRatio", "BgRatio", 
-                                           "pvalue", "p.adjust", "Count", "geneID"),
-                              inline   = FALSE),
-                            
-                            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
-                            
-                            tags$h5("Enrichment Plot Settings"),
-                            sliderInput(
-                              inputId = ns("nPlotTerms"),
-                              label   = "Number of Terms to Show",
-                              min     = 1,
-                              max     = 100,
-                              value   = 10),
-                            
-                            selectInput(
-                              inputId = ns("plotLabel"),
-                              label   = "Y-Axis Label",
-                              choices = c(
-                                "Term"         = "ID",
-                                "Description"  = "Description",
-                                "Term + Description" = "ID_Description"),
-                              selected = "ID_Description"),
-                            
-                            selectInput(
-                              inputId = ns("plotType"),
-                              label   = "Plot Type",
-                              choices = c("Dot Plot" = "dotplot", "Bar Plot" = "barplot"),
-                              selected = "dotplot"),
-                            
-                            colorPickr(
-                              inputId  = ns("colorLow"),
-                              label    = "Low Color",
-                              selected = "#0838a0",
-                              opacity  = TRUE),
-                            
-                            colorPickr(
-                              inputId  = ns("colorHigh"),
-                              label    = "High Color",
-                              selected = "#2ba915",
-                              opacity  = TRUE),
-                            
-                            sliderInput(
-                              inputId = ns("textSize"),
-                              label   = "Text Size",
-                              min     = 5,
-                              max     = 20,
-                              value   = 12))),
-                        
-                        #' @RUN_BUTTON
-                        actionButton(inputId = ns("Run"), label = "Run Analysis", style = "width: 100%; margin-top: 15px;")),
+      # 2. El título "MetaRank" lo movemos DENTRO del sidebar o lo quitamos.
+      # Ya no existe el argumento 'title' de nivel superior que causaba la franja.
+      
+      sidebar = sidebar(
+        width = "380px",
+        useShinyjs(),
+        
+        # Puedes poner el título aquí si quieres que se vea
+        h4("MetaRank", style = "margin-top: 0; font-weight: bold; color: #333;"),
+        
+        # ... resto de tu código del sidebar ...
+        div(selectInput(
+          inputId = ns("selectedPackage"),
+          label   = "Select Meta-Analysis type",
+          choices = c("Weighted (ranked by scores)"       = "Rankprodpack",
+                      "Unweighted (simple ranked lists)"   = "RRApack"),
+          selected = "Rankprodpack"),
+          title = HTML(
+            "Choose between:\n- Weighted: Gene lists are ranked based on numerical scores that represent their importance or association with a given condition. These scores could be p-values, fold-changes, or other statistical measures that quantify the relevance of each gene.\n- Unweighted: Gene lists are simply ranked by their order in different datasets, without assigning any numerical score or weight. This method assumes that the genes’ relative positions across datasets are the key factor, rather than a statistical score.\n- The Weighted method is more suitable when you have numerical data that reflects the significance of each gene. The Unweighted method is ideal for cases where you are only interested in the relative rankings of genes across different datasets."),
+          style = "cursor: help; display: inline-block; width: 100%;"),
+        
+        tabsetPanel(
+          id = ns("tabs"),
+          
+          # PESTAÑA 1
+          tabPanel(title = "Analysis",
+                   
+                   #' @DATA_INPUT_METHODS
+                   tags$h5("Input", style = "margin-top: 20px;"),
+                   
+                   radioButtons(
+                     inputId = ns("inputMethod"),
+                     label   = "Input Method",
+                     choices = c("Upload Files" = "files", "Paste Genes" = "paste"),
+                     selected = "files"),
+                   
+                   # Conditional: Files + Rankprodpack
+                   #--------------------------------------------------------------
+                   conditionalPanel(
+                     condition = sprintf(
+                       "input['%s'] == 'files' && input['%s'] == 'Rankprodpack'",
+                       ns("inputMethod"), ns("selectedPackage")),
+                     fluidRow(
+                       column(10, fileInput(inputId   = ns("files"),
+                                            label     = "Upload gene rankings (RP)",
+                                            multiple  = TRUE,
+                                            accept    = c(".txt", ".tsv", ".csv"))),
+                       column(2, actionButton(inputId = ns("showExample"), label = "", 
+                                              icon     = icon("info-circle", lib = "font-awesome"),
+                                              class    = "btn-info"))),
+                     
+                     tags$p("Use example data?" , style = "margin-bottom: -10px; margin-top: -15px;"),
+                     fluidRow(
+                       column(10, div(switchInput(
+                         inputId  = ns("useExampleData"),
+                         onLabel  = "Yes",
+                         offLabel = "No",
+                         value    = FALSE),
+                         title = HTML(
+                           "These example human gene lists (4 studies related to lung cancer: GSE10072, GSE19188, GSE63459, GSE75037) contain gene symbols and p-values, have no headers, and include duplicates and blank lines to simulate raw data."),
+                         style = "cursor: help;  margin-top: 16px;")),
+                       column(2, downloadLink(
+                         outputId = ns("downloadExampleRank"),
+                         label    = icon("download"),
+                         style    = "margin-top: 10px;")))),
+                   
+                   
+                   # Condicional: Files + RRApack
+                   #--------------------------------------------------------------
+                   conditionalPanel(
+                     condition = sprintf(
+                       "input['%s'] == 'files' && input['%s'] == 'RRApack'",
+                       ns("inputMethod"), ns("selectedPackage")),
+                     fluidRow(
+                       column(10, fileInput(inputId  = ns("files_rra"),
+                                            label    = "Upload gene rankings (RRA)",
+                                            multiple = TRUE,
+                                            accept   = c(".txt"))),
+                       column(2, actionButton(inputId = ns("showExampleRRA"), label = "", 
+                                              icon    = icon("info-circle", lib = "font-awesome"),
+                                              class   = "btn-info"))),
+                     
+                     tags$p("Use example data?", style = "margin-top: -15px; margin-bottom: -10px;"),
+                     fluidRow(
+                       column(10, div(switchInput(
+                         inputId  = ns("useExampleData_rra"),
+                         onLabel  = "Yes",
+                         offLabel = "No",
+                         value    = FALSE),
+                         title = HTML(
+                           "These example human gene lists (4 studies related to lung cancer: GSE10072, GSE19188, GSE63459, GSE75037) contain gene symbols only (no p-values), have no headers, include duplicates and blank lines to simulate raw data."),
+                         style = "cursor: help; margin-top: 16px;")),
+                       column(2, downloadLink(
+                         outputId = ns("downloadExampleRRA"),
+                         label    = icon("download"),
+                         style    = "margin-top: 10px;")))),
+                   
+                   
+                   # Condicional: Paste + Rankprodpack
+                   #--------------------------------------------------------------
+                   conditionalPanel(
+                     condition = sprintf(
+                       "input['%s'] == 'paste' && input['%s'] == 'Rankprodpack'",
+                       ns("inputMethod"), ns("selectedPackage")),
+                     radioButtons(
+                       inputId = ns("pasteFormat"),
+                       label   = "Select Paste Format",
+                       choices = c("CSV" = "csv", "TSV" = "tsv"),
+                       selected = "csv"),
+                     
+                     conditionalPanel(
+                       condition = sprintf("input['%s'] == 'csv'", ns("pasteFormat")),
+                       div(
+                         textAreaInput(
+                           inputId     = ns("pasteText"),
+                           label       = "Paste your data",
+                           width       = "300px",
+                           height      = "200px",
+                           placeholder = "Myc,1.2e-06\nGapdh,3.5e-04\nIl2ra,0.0021\n...\n###\nGapdh,5.4e-07\nIl6,9.8e-04\nNanog,0.0062\n..."),
+                         title = HTML("CSV Paste Format: \n- Each block must start with Gene,Stat.data header. \n- Use comma ',' as field separator and '.' as decimal point.\n- Separate multiple lists with '###' on its own line.\n- Do not use commas as decimal separators.\n- For full details, see the format instructions."),
+                         style = "cursor: help;")),
+                     
+                     conditionalPanel(
+                       condition = sprintf("input['%s'] == 'tsv'", ns("pasteFormat")),
+                       div(
+                         textAreaInput(
+                           inputId     = ns("pasteText1"),
+                           label       = "Paste your data",
+                           width       = "300px",
+                           height      = "200px",
+                           placeholder = "Myc\t1.2e-06\nGapdh\t3.5e-04\nIl2ra\t0.0021\n...\n###\nGapdh\t5.4e-07\nIl6\t9.8e-04\nNanog\t0.0062\n..."),
+                         title = HTML(
+                           "TSV Paste Format:\n- Each block must start with 'Gene\\tStat.data' header.\n- Use tabulation '\\t' as field separator and '.' as decimal point.\n- Separate multiple lists with '###' on its own line.\n- Do not use commas or semicolons as separators.\n- For full details, see the format instructions."),
+                         style = "cursor: help;"))),
+                   
+                   
+                   # Condicional: Paste + RRApack
+                   #--------------------------------------------------------------
+                   conditionalPanel(
+                     condition = sprintf(
+                       "input['%s'] == 'paste' && input['%s'] == 'RRApack'",
+                       ns("inputMethod"), ns("selectedPackage")),
+                     div(
+                       textAreaInput(
+                         inputId     = ns("pasteText_rra"),
+                         label       = "Paste your ranked gene lists",
+                         width       = "300px",
+                         height      = "200px",
+                         placeholder = "TP53\nMYC\nEGFR\nBRCA1\n...\n###\nBRCA1\nPTEN\nMYC\n..."),
+                       title = HTML(
+                         "RRA Paste Format:\n- No header required; only gene symbols.\n- One gene per line, separated by '\\n'.\n- Separate multiple lists with '###' on its own line.\n- Do not include numeric values or additional columns.\n- Raw, unweighted gene rankings only."),
+                       style = "cursor: help;")),
+                   
+                   tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+                   
+                   # --- Load session parameters ---
+                   tags$h6("Session parameters",
+                           style = "color: #555; font-weight: 600; margin-bottom: 4px;"),
+                   tags$p("Upload a previously exported parameters file to restore the analysis configuration.",
+                          style = "font-size: 0.82em; color: #888; margin-bottom: 6px;"),
+                   fileInput(inputId     = ns("loadParams"),
+                             label       = NULL,
+                             buttonLabel = tagList(icon("file-import"), " Load parameters"),
+                             placeholder = "No file selected",
+                             accept      = c(".json", "application/json"),
+                             multiple    = FALSE,
+                             width       = "100%"),
+                   uiOutput(ns("clearParamsUI")),
+                   
+                   tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+                   
+                   
+                   
+                   #' @PARAMETERS
+                   tags$h5("Parameters"),
+                   
+                   # -----------------------------
+                   # Conditional: Rankprodpack
+                   # -----------------------------
+                   conditionalPanel(
+                     condition = sprintf("input['%s'] == 'Rankprodpack'", ns("selectedPackage")),
+                     
+                     # Meta-Analysis method
+                     div(style = "margin-top: -5px; margin-bottom: -5px;",
+                         selectInput(
+                           inputId = ns("RankBasedMethod"),
+                           label   = "Rank-Based Meta-Analysis Methods",
+                           choices = c("RankProd basic" = "rp", "RankProd advance" = "rp.adv"),
+                           selected = "rp"),
+                         title = HTML(
+                           "Choose your RankProd method:\n- RankProd basic: Basic analysis without additional grouping.\n- RankProd advance: Advanced RankProd allowing an 'origin' vector to group your lists by metadata (e.g., data source, date of acquisition, technology)."),
+                         style = "cursor: help; display: inline-block;"),
+                     
+                     # Origin
+                     conditionalPanel(
+                       condition = sprintf("input['%s'] == 'rp.adv'", ns("RankBasedMethod")),
+                       fluidRow(
+                         column(10, textInput(
+                           inputId     = ns("origin"),
+                           label       = "Origin",
+                           placeholder = "1,1,2,2,1")),
+                         column(2,  actionButton(
+                           inputId     = ns("showOriginInfo"),
+                           label       = "",
+                           icon        = icon("info-circle", lib = "font-awesome"),
+                           class       = "btn-info")))),
+                     
+                     # Minimum treshold
+                     div(style = "margin-top: -5px; margin-bottom: -5px;",
+                         sliderInput(
+                           inputId = ns("gene_app_filter_rp"),
+                           label   = "Minimum number of datasets",
+                           min     = 1,
+                           max     = 4,
+                           value   = 4,
+                           step    = 1,
+                           ticks   = TRUE),
+                         title = HTML(
+                           "Gene Appearance Filter:\n - Require a gene to appear in at least this many lists.\n- E.g., if BRCA1 appears in 2/4 lists and you set this to 3, it will be excluded.\n- Setting to 2 will keep it."),
+                         style = "cursor: help;"),
+                     
+                     # Ranking direction
+                     div(
+                       style = "margin-top: -5px; margin-bottom: -5px;",
+                       radioButtons(
+                         inputId  = ns("ranking_direction"),
+                         label    = "Ranking Direction",
+                         choices  = c(
+                           "Ascending (lower values = better)"  = "asc",
+                           "Descending (higher values = better)" = "desc"),
+                         selected = "asc",
+                         inline   = TRUE),
+                       title = HTML("..."),
+                       style = "cursor: help;"),
+                     
+                     # NA management
+                     div(style = "margin-top: -5px; margin-bottom: -5px;",
+                         selectInput(
+                           inputId  = ns("NA_management"),
+                           label    = "NA Management",
+                           choices  = c(
+                             "Impute NA"   = "impute",
+                             "Ignore NA"   = "ignore",
+                             "Penalize NA" = "penalize"),
+                           selected = "impute"),
+                         title = HTML(
+                           "Missing Value Handling:\n- Impute NA: Replace missing with the gene’s median across lists (extra penalty optional).\n- Ignore NA: Analyze only present values (extra penalty optional).\n- Penalize NA: Replace missing with the worst value (no extra penalty)."),
+                         style = "cursor: help; "),
+                     
+                     # Extra Penalization
+                     conditionalPanel(
+                       condition = sprintf(
+                         "input['%s'] == 'impute' || input['%s'] == 'ignore'",
+                         ns("NA_management"), ns("NA_management")),
+                       tags$p("Apply an extra penalization?", style = "margin-bottom: -10px; margin-top: -5px;"),
+                       div(switchInput(
+                         inputId  = ns("extra_penalty_switch"),
+                         onLabel  = "Yes",
+                         offLabel = "No",
+                         value    = FALSE),
+                         title = HTML(
+                           "Extra Penalization:\n- After initial ranking, adds a penalty based on missing appearances.\n- AdjustedRank = Rank + ((total_lists − Count) × (max_rank / total_lists)).\n- Genes in fewer lists receive a larger penalty."),
+                         style = "cursor: help;  margin-top: 16px;"))),
+                   
+                   # -----------------------------
+                   # Conditional: RRApack
+                   # -----------------------------
+                   conditionalPanel(
+                     condition = sprintf("input['%s'] == 'RRApack'", ns("selectedPackage")),
+                     
+                     # Meta-Analysis Method
+                     div(selectInput(
+                       inputId = ns("rra_method"),
+                       label   = "Aggregation Method",
+                       choices = c(
+                         "Robust Rank Aggregation" = "RRA",
+                         "Min"                      = "min",
+                         "Geometric Mean"           = "geom.mean",
+                         "Arithmetic Mean"          = "mean",
+                         "Median"                   = "median",
+                         "Stuart"                   = "stuart"),
+                       selected = "RRA"),
+                       title = HTML(
+                         "Aggregation Methods:\n- RRA: Probabilistic rank aggregation robust to noise.\n- Min: Takes the minimum rank across lists.\n- Geometric Mean: Geometric mean of ranks.\n- Arithmetic Mean: Arithmetic mean of ranks.\n- Median: Median of ranks.\n- Stuart: Stuart’s method for order-statistics aggregation."),
+                       style = "cursor: help;"),
+                     
+                     # Minimum Treshold
+                     div(sliderInput(
+                       inputId = ns("gene_app_filter_rra"),
+                       label   = "Minimum number of datasets",
+                       min     = 1,
+                       max     = 4,
+                       value   = 4,
+                       step    = 1,
+                       ticks   = TRUE),
+                       title = HTML(
+                         "Gene Appearance Filter:\n- Require a gene to appear in at least this many lists.\n- E.g., setting to 2 keeps genes in ≥2/4 lists."),
+                       style = "cursor: help;"),
+                     
+                     # NA managemnet
+                     div(selectInput(
+                       inputId = ns("rra_na_handling"),
+                       label   = "Missing Value Handling",
+                       choices = c(
+                         "Ignore missing values"   = "ignore",
+                         "Penalize missing values" = "penalize"),
+                       selected = "ignore"),
+                       title = HTML(
+                         "Missing Value Handling:\n- Ignore: Proceed with only present values.\n- Penalize: Substitute missing with the worst observed rank."),
+                       style = "cursor: help;")),
+                   
+                   tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+                   
+                   #--------------------------------------------------------------
+                   # Analysis options
+                   #--------------------------------------------------------------
+                   
+                   #' @ENRICHMENT_ANALYSIS
+                   tags$h5("Enrichment analysis"),
+                   
+                   # Selector y/n
+                   div(checkboxInput(inputId = ns("enableEnrichment"),
+                                     label = "Perform Enrichment Analysis?",
+                                     value = FALSE),
+                       title = HTML("Check this box to run an Over-Representation Analysis (ORA) on your meta-analysis results. It will take the top N genes you’ve selected (up to 100) from the consensus ranking and test for pathway or GO term enrichment."),
+                       style = "cursor: help;"),
+                   
+                   conditionalPanel(
+                     condition = sprintf("input['%s'] == true", ns("enableEnrichment")),
+                     
+                     # Gene number used in the analysis
+                     div(fluidRow(column(width = 8,
+                                         sliderInput(inputId = ns("topGenes"),
+                                                     label   = "Number of Top Genes",
+                                                     min     = 1,
+                                                     max     = 100,
+                                                     value   = 30,
+                                                     step    = 1)),
+                                  column(width = 4,  
+                                         numericInput(inputId = ns("topGenes_numeric"),
+                                                      label   = NULL,
+                                                      value   = 30,
+                                                      min     = 1,
+                                                      max     = 100,
+                                                      step    = 1)),
+                                  
+                                  title = HTML("Select how many of the top-ranked genes from the meta-analysis consensus list you want to use for the over-representation analysis (ORA)."),
+                                  style = "cursor: help;")),
+                     
+                     # Database
+                     selectInput(inputId = ns("oraDatabase"),
+                                 label = "ORA Database",
+                                 choices = c("Gene Ontology (GO)" = "go", "KEGG" = "kegg", "Reactome" = "reactome", "Personalized" = "Personalized"),
+                                 selected = "go"),
+                     
+                     conditionalPanel(
+                       condition = sprintf("input['%s'] == 'go'", ns("oraDatabase")),
+                       
+                       # GO Options
+                       radioButtons(inputId = ns("ontology"),
+                                    label = "Ontology",
+                                    choices = c("Biological Process (BP)" = "bp",
+                                                "Molecular Function (MF)" = "mf",
+                                                "Cellular Component (CC)" = "cc"),
+                                    selected = "bp")),
+                     
+                     # Personalized DB
+                     conditionalPanel(
+                       condition = sprintf("input['%s'] == 'Personalized'", ns("oraDatabase")),
+                       fluidRow(
+                         column(width = 10,
+                                fileInput(
+                                  inputId = ns("personalizedAnnotations"),  
+                                  label = "Choose annotation file",
+                                  multiple = FALSE,              
+                                  accept = c(".txt", ".tsv", ".csv"))),
+                         column(width = 2,
+                                actionButton(
+                                  inputId = ns("showPersonalizedInfo"),      
+                                  label = "",
+                                  icon = icon("info-circle", lib = "font-awesome"),
+                                  class = "btn-info"),
+                                br(), 
+                                tags$div(
+                                  downloadLink(
+                                    outputId = ns("downloadPersonalizedExample"),
+                                    label = icon("download"),
+                                    style = "margin-left: 4px; font-size: 16px;"),
+                                  style = "margin-top: 10px;")))),
+                     
+                     # Organism
+                     conditionalPanel(
+                       condition = sprintf("input['%s'] != 'Personalized'", ns("oraDatabase")),
+                       selectInput(inputId = ns("species"),
+                                   label = "Species",
+                                   choices = c("Homo sapiens" = "Hsa",
+                                               "Mus musculus" = "Mmu",
+                                               "Rattus norvegicus" = "Rno"),
+                                   selected = "Hsa"),
+                       # ID Type
+                       selectInput(inputId = ns("IDtype"),
+                                   label = "Gene ID",
+                                   choices = c("SYMBOL", "ENTREZID", "ENSEMBL"),
+                                   selected = "SYMBOL")))),
+          
+          
+          tabPanel(
+            
+            # PESTAÑA 2
+            title = "Data Visualization", br(),
+            
+            #--------------------------------------------------------------------
+            # Meta-analysis table setting
+            #--------------------------------------------------------------------
+            tags$h5("Meta-analysis table setting"),
+            conditionalPanel(
+              condition = sprintf("input['%s'] == 'Rankprodpack'", ns("selectedPackage")),
+              checkboxGroupInput(
+                inputId = ns("selectedColumnsResultsRP"),
+                label = "Select Columns to Display",
+                choices = c("GeneID", "Rank", "FileCount", "FileNames", "GenePositions", 
+                            "RP_stat", "PFP", "pvalue", "p.adjust"),
+                selected = c("GeneID", "Rank", "FileCount", "FileNames", "GenePositions", 
+                             "RP_stat", "PFP", "pvalue", "p.adjust"),
+                inline = FALSE)),
+            
+            conditionalPanel(
+              condition = sprintf("input['%s'] == 'RRApack'", ns("selectedPackage")),
+              checkboxGroupInput(
+                inputId = ns("selectedColumnsResultsRRA"),
+                label = "Select Columns to Display",
+                choices = c("GeneID", "Rank", "Score", "p.adjust", "FileCount", "FileNames", "GenePositions"),
+                selected = c("GeneID", "Rank", "Score", "p.adjust", "FileCount", "FileNames", "GenePositions"),
+                inline = FALSE)),
+            
+            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+            
+            # -------------------------------------------------------------------
+            # Upset Plot Settings
+            # -------------------------------------------------------------------
+            
+            tags$h5("Upset Plot Settings"),
+            sliderInput(
+              inputId = ns("upsetTextSize"),
+              label   = "Upset Text Size",
+              min     = 15,
+              max     = 40,
+              value   = 20),
+            
+            colorPickr(
+              inputId  = ns("upsetSetsColor"),
+              label    = "Sets Bar Color (horizontal)",
+              selected = "#2ba915",
+              opacity  = TRUE),
+            
+            colorPickr(
+              inputId  = ns("upsetIntersectionColor"),
+              label    = "Intersection Bar Color (vertical)",
+              selected = "#0838a0",
+              opacity  = TRUE),
+            
+            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+            
+            # -------------------------------------------------------------------
+            # Heatmap Settings
+            # -------------------------------------------------------------------
+            tags$h5("Heatmap Settings"),
+            sliderInput(
+              inputId = ns("heatmapTickSize"),
+              label   = "Heatmap Tick Size",
+              min     = 5,
+              max     = 30,
+              value   = 12),
+            
+            sliderInput(
+              inputId = ns("heatmapTitleSize"),
+              label   = "Heatmap Title Size",
+              min     = 10,
+              max     = 30,
+              value   = 17),
+            
+            selectInput(
+              inputId = ns("heatmapColorscale"),
+              label   = "Heatmap Colorscale",
+              choices = c("Viridis", "Cividis", "Portland"),
+              selected = "Viridis"),
+            
+            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+            
+            # -------------------------------------------------------------------
+            # Enrichment Plot Settings (Dot/Bar Plot)
+            # -------------------------------------------------------------------
+            tags$h5("Enrichment table Settings"),
+            checkboxGroupInput(
+              inputId = ns("selectedColumnsRank"),
+              label   = "Select Columns to Display in the Table",
+              choices = c("ID", "Description", "GeneRatio", "BgRatio", 
+                          "pvalue", "p.adjust", "Count", "geneID"),
+              selected = c("ID", "Description", "GeneRatio", "BgRatio", 
+                           "pvalue", "p.adjust", "Count", "geneID"),
+              inline   = FALSE),
+            
+            tags$hr(style = "margin-top: 10px; margin-bottom: 10px;"),
+            
+            tags$h5("Enrichment Plot Settings"),
+            sliderInput(
+              inputId = ns("nPlotTerms"),
+              label   = "Number of Terms to Show",
+              min     = 1,
+              max     = 100,
+              value   = 10),
+            
+            selectInput(
+              inputId = ns("plotLabel"),
+              label   = "Y-Axis Label",
+              choices = c(
+                "Term"         = "ID",
+                "Description"  = "Description",
+                "Term + Description" = "ID_Description"),
+              selected = "ID_Description"),
+            
+            selectInput(
+              inputId = ns("plotType"),
+              label   = "Plot Type",
+              choices = c("Dot Plot" = "dotplot", "Bar Plot" = "barplot"),
+              selected = "dotplot"),
+            
+            colorPickr(
+              inputId  = ns("colorLow"),
+              label    = "Low Color",
+              selected = "#0838a0",
+              opacity  = TRUE),
+            
+            colorPickr(
+              inputId  = ns("colorHigh"),
+              label    = "High Color",
+              selected = "#2ba915",
+              opacity  = TRUE),
+            
+            sliderInput(
+              inputId = ns("textSize"),
+              label   = "Text Size",
+              min     = 5,
+              max     = 20,
+              value   = 12))),
+        
+        #' @RUN_BUTTON
+        tags$hr(style = "margin-top: 20px;"),
+        actionButton(inputId = ns("Run"), label = "Run Analysis", style = "width: 100%; margin-top: 5px;")),
       
       # -------------------------------------------------------------------------
       # Display results in the form of graphs and tables
@@ -599,7 +626,18 @@ mod_metaRank_ui <- function(id) {
                              shinycssloaders::withSpinner(
                                plotlyOutput(ns("heatmapPlot"), height = "800px")), br(),
                              # Heatmap download
-                             uiOutput(ns("downloadHeatmapUI"))),
+                             uiOutput(ns("downloadHeatmapUI")),
+                             
+                             # --- OUTPUT REPORT ---
+                             tags$hr(style = "margin-top: 28px;"),
+                             tags$h5("Output Report",
+                                     style = "font-weight: 600; color: #444; margin-bottom: 12px;"),
+                             tags$p("Download a summary of the parameters used and the figures generated in this tab.",
+                                    style = "font-size: 0.9em; color: #666; margin-bottom: 12px;"),
+                             fluidRow(
+                               column(6, uiOutput(ns("downloadParamsUI_tab1"))),
+                               column(6, uiOutput(ns("downloadReportUI_tab1")))
+                             ), br()),
                     
                     # Pestaña 2
                     tabPanel("Enrichment Results", br(),
@@ -612,8 +650,18 @@ mod_metaRank_ui <- function(id) {
                              shinycssloaders::withSpinner(
                                uiOutput(ns("enrichmentDotPlotUI"))),
                              # Dot/Bar plot download
-                             uiOutput(ns("downloadPlotUI3")))))))}
-
+                             uiOutput(ns("downloadPlotUI3")),
+                             
+                             # --- OUTPUT REPORT ---
+                             tags$hr(style = "margin-top: 28px;"),
+                             tags$h5("Output Report",
+                                     style = "font-weight: 600; color: #444; margin-bottom: 12px;"),
+                             tags$p("Download a summary of the parameters used and the enrichment figures generated in this tab.",
+                                    style = "font-size: 0.9em; color: #666; margin-bottom: 12px;"),
+                             fluidRow(
+                               column(6, uiOutput(ns("downloadParamsUI_tab2"))),
+                               column(6, uiOutput(ns("downloadReportUI_tab2")))
+                               , br()))))))}
 
 
 mod_metaRank_server <- function(id) {
@@ -916,6 +964,20 @@ mod_metaRank_server <- function(id) {
         return(NULL)
       }
       
+      # ── TIMING ──────────────────────────────────────────────────────────────
+      .t_metarank_start <- proc.time()
+      cat("\n╔══════════════════════════════════════════════════════════════╗\n")
+      cat("  [BENCHMARK] MetaRank — Analysis started\n")
+      cat(sprintf("  Method  : %s (%s)\n",
+                  input$selectedPackage,
+                  if (input$selectedPackage == "Rankprodpack") input$RankBasedMethod else input$rra_method))
+      cat(sprintf("  NA mgmt : %s\n", input$NA_management))
+      n_genes_total <- if (!is.null(data$valid)) length(unique(unlist(lapply(data$valid, `[[`, 1)))) else NA
+      n_lists       <- length(data$valid)
+      cat(sprintf("  Genes   : ~%d unique  |  Lists: %d\n", n_genes_total, n_lists))
+      cat("╚══════════════════════════════════════════════════════════════╝\n")
+      # ── END TIMING HEADER ───────────────────────────────────────────────────
+      
       withProgress(message = "Running meta-analysis...", value = 0, {
         incProgress(0.10, detail = "Preparing input matrices...")
         
@@ -930,6 +992,10 @@ mod_metaRank_server <- function(id) {
           
           cl <- rep(1, ncol(statdata))
           incProgress(0.20, detail = "Computing RankProd statistics...")
+          
+          # ── TIMING: meta-analysis start ──────────────────────────────────
+          .t_meta_start <- proc.time()
+          
           if (input$RankBasedMethod == "rp") {
             res <- perform_RP(
               statdata, cl,
@@ -948,6 +1014,11 @@ mod_metaRank_server <- function(id) {
               ranking_direction = direction,
               progress = incProgress)}
           
+          # ── TIMING: meta-analysis end ────────────────────────────────────
+          .t_meta_end <- proc.time()
+          cat(sprintf("  [BENCHMARK] Meta-analysis (permutation)  : %.2f s\n",
+                      (.t_meta_end - .t_meta_start)[["elapsed"]]))
+          
           incProgress(0.20, detail = "Computing aggregate gene statistics...")
           app <- count_gene_appearance_with_files(data$valid, data$files)
           apply_penalty <- input$extra_penalty_switch &&
@@ -959,13 +1030,28 @@ mod_metaRank_server <- function(id) {
           
         } else {
           incProgress(0.35, detail = "Running RRA analysis pipeline...")
+          
+          # ── TIMING: RRA ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+          .t_meta_start <- proc.time()
           full_flag <- input$rra_na_handling == "ignore"
-          tbl <- run_rra_analysis(data$valid, method = input$rra_method, full = full_flag)}
+          tbl <- run_rra_analysis(data$valid, method = input$rra_method, full = full_flag)
+          .t_meta_end <- proc.time()
+          cat(sprintf("  [BENCHMARK] Meta-analysis (RRA)          : %.2f s\n",
+                      (.t_meta_end - .t_meta_start)[["elapsed"]]))}
         
         incProgress(0.15, detail = "Merging gene coordinates...")
         pos_df <- get_gene_positions(raw, ranking_direction = current_direction)      
         tbl <- dplyr::left_join(tbl, pos_df, by = "GeneID")
         
+        incProgress(0.10, detail = "Meta-analysis completed.")
+        
+        # ── TIMING: MetaRank total ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+        .t_metarank_end <- proc.time()
+        cat(sprintf("  [BENCHMARK] MetaRank total (no ORA)       : %.2f s\n",
+                    (.t_metarank_end - .t_metarank_start)[["elapsed"]]))
+        cat(sprintf("  [BENCHMARK] Genes in result table         : %d\n",
+                    if (!is.null(tbl)) nrow(tbl) else 0))
+        .metarank_grand_start <<- .t_metarank_start
         incProgress(0.10, detail = "Meta-analysis completed.")
         tbl})})
     
@@ -1190,6 +1276,14 @@ mod_metaRank_server <- function(id) {
           
           incProgress(0.40, detail = "Running enrichment test...")
           
+          # ── TIMING: ORA start ────────────────────────────────────────────
+          .t_ora_start <- proc.time()
+          n_genes_ora <- length(genes_to_test)
+          cat(sprintf("  [BENCHMARK] ORA: database=%s  ontology=%s  genes=%d\n",
+                      input$oraDatabase,
+                      if (!is.null(input$ontology)) input$ontology else "N/A",
+                      n_genes_ora))
+          
           # Execution
           result <- switch(
             input$oraDatabase,
@@ -1208,6 +1302,18 @@ mod_metaRank_server <- function(id) {
                                       ID_type = input$IDtype),
             "Personalized" = ORA_PERSONALIZED(gene_list = genes_to_test,
                                               annotation_file = input$personalizedAnnotations$datapath))
+          
+          # ── TIMING: ORA end ──────────────────────────────────────────────
+          .t_ora_end <- proc.time()
+          cat(sprintf("  [BENCHMARK] ORA computation              : %.2f s\n",
+                      (.t_ora_end - .t_ora_start)[["elapsed"]]))
+          n_terms_found <- if (!is.null(result) && is.data.frame(result)) nrow(result) else 0
+          cat(sprintf("  [BENCHMARK] Enriched terms found         : %d\n", n_terms_found))
+          if (exists(".metarank_grand_start")) {
+            cat(sprintf("  [BENCHMARK] TOTAL (MetaRank + ORA)       : %.2f s\n",
+                        (proc.time() - .metarank_grand_start)[["elapsed"]]))
+            cat("╚══════════════════════════════════════════════════════════════╝\n")
+          }
           
           incProgress(0.30, detail = "Finalizing enrichment output...")
           
@@ -1421,7 +1527,10 @@ mod_metaRank_server <- function(id) {
       req(upsetPlot())
       fluidRow(
         column(6, downloadButton(ns("downloadUpsetPNG"), "Download PNG", style = "width: 100%;")),
-        column(6, downloadButton(ns("downloadUpsetJPG"), "Download JPG", style = "width: 100%;")))})
+        column(6, downloadButton(ns("downloadUpsetJPG"), "Download JPG", style = "width: 100%;")),
+        column(12, tags$div(style = "height: 6px;")),
+        column(6, downloadButton(ns("downloadUpsetPDF"), "Download PDF", style = "width: 100%;")),
+        column(6, downloadButton(ns("downloadUpsetSVG"), "Download SVG", style = "width: 100%;")))})
     
     # DOWNLOAD PNG
     output$downloadUpsetPNG <- downloadHandler(
@@ -1436,7 +1545,7 @@ mod_metaRank_server <- function(id) {
       filename = function() {
         paste0("UpSetR_Plot_", Sys.Date(), ".jpg")},
       content = function(file) {
-        jpeg(file, width = 14.5 * 96, height = 8.33 * 96, res = 96)  # Abrir dispositivo JPEG
+        jpeg(file, width = 14.5 * 600, height = 8.33 * 600, res = 600)
         print(create_upset_plot(
           gene_data = gene_data(),
           text_size = input$upsetTextSize,
@@ -1444,6 +1553,63 @@ mod_metaRank_server <- function(id) {
           intersection_color = input$upsetIntersectionColor))
         dev.off()},
       contentType = "image/jpg")
+    
+    # DOWNLOAD PDF (vector format, suitable for publication)
+    output$downloadUpsetPDF <- downloadHandler(
+      filename = function() {
+        paste0("UpSetR_Plot_", Sys.Date(), ".pdf")},
+      content = function(file) {
+        # cairo_pdf is opened BEFORE building the plot to avoid the blank-page
+        # artefact caused by par(bg="transparent") inside create_upset_plot()
+        # calling the previous active device. We replicate only the UpSetR::upset()
+        # call here, skipping par() which is only needed for on-screen rendering.
+        gene_lists_pdf <- lapply(gene_data(), function(entry) {
+          if (is.data.frame(entry)) {
+            unique(na.omit(as.character(entry[[1]])))
+          } else if (is.vector(entry)) {
+            unique(na.omit(as.character(entry)))
+          } else NULL
+        })
+        gene_lists_pdf <- Filter(Negate(is.null), gene_lists_pdf)
+        if (is.null(names(gene_lists_pdf)) || any(names(gene_lists_pdf) == "")) {
+          names(gene_lists_pdf) <- paste0("List_", seq_along(gene_lists_pdf))
+        }
+        all_genes  <- unique(unlist(gene_lists_pdf))
+        binary_df  <- as.data.frame(
+          do.call(cbind, lapply(gene_lists_pdf, function(x) as.numeric(all_genes %in% x)))
+        )
+        colnames(binary_df) <- names(gene_lists_pdf)
+        rownames(binary_df) <- all_genes
+        upset_plot <- UpSetR::upset(
+          binary_df,
+          sets               = names(gene_lists_pdf),
+          sets.bar.color     = input$upsetSetsColor,
+          main.bar.color     = input$upsetIntersectionColor,
+          order.by           = "freq",
+          empty.intersections = "on",
+          text.scale         = c(
+            input$upsetTextSize / 16, input$upsetTextSize / 16,
+            input$upsetTextSize / 14, input$upsetTextSize / 14,
+            input$upsetTextSize / 12, input$upsetTextSize / 12))
+        # A4 landscape (11.69 x 8.27 in) — standard page size recognised by PDF viewers
+        cairo_pdf(file, width = 11.69, height = 8.27, bg = "white")
+        print(upset_plot)
+        dev.off()},
+      contentType = "application/pdf")
+    
+    # DOWNLOAD SVG (vector format, editable in Inkscape/Illustrator)
+    output$downloadUpsetSVG <- downloadHandler(
+      filename = function() {
+        paste0("UpSetR_Plot_", Sys.Date(), ".svg")},
+      content = function(file) {
+        svg(file, width = 14.5, height = 8.33, bg = "white")
+        print(create_upset_plot(
+          gene_data = gene_data(),
+          text_size = input$upsetTextSize,
+          sets_color = input$upsetSetsColor,
+          intersection_color = input$upsetIntersectionColor))
+        dev.off()},
+      contentType = "image/svg+xml")
     
     
     
@@ -1475,37 +1641,25 @@ mod_metaRank_server <- function(id) {
     
     output$downloadHeatmapUI <- renderUI({
       req(combined_results())
-      dropdownButton(
-        label = "Download Heatmap",
-        icon = icon("download"),
-        circle = FALSE,
-        status = "secondary",
-        width = "300px",
-        tags$h4("Download Format"),
-        downloadButton(ns("downloadHeatmapHTML"), "HTML", class = "btn-block"),
-        downloadButton(ns("downloadHeatmapPNG"), "PNG", class = "btn-block"),
-        downloadButton(ns("downloadHeatmapJPG"), "JPG", class = "btn-block"))})
+      plot_download_dropdown_ui(ns, "downloadHeatmap", label = "Download Heatmap")
+    })
     
-    # DOWNLOAD HTML 
-    output$downloadHeatmapHTML <- downloadHandler(
-      filename = function() {
-        paste("MetaRank_Heatmap_", Sys.Date(), ".html", sep = "")},
-      content = function(file) {
-        htmlwidgets::saveWidget(ggplotly(heatmap_obj()), file, selfcontained = TRUE)})
-    
-    # DOWNLOAD PNG
-    output$downloadHeatmapPNG <- downloadHandler(
-      filename = function() {
-        paste("MetaRank_Heatmap_", Sys.Date(), ".png", sep = "")},
-      content = function(file) {
-        ggsave(file, plot = heatmap_flat_obj(), device = "png", width = 10, height = 8, dpi = 300)})
-    
-    # DOWNLOAD JPG
-    output$downloadHeatmapJPG <- downloadHandler(
-      filename = function() {
-        paste("MetaRank_Heatmap_", Sys.Date(), ".jpg", sep = "")},
-      content = function(file) {
-        ggsave(file, plot = heatmap_flat_obj(), device = "jpeg", width = 10, height = 8, dpi = 300)})
+    # HTML uses the interactive plotly object; PNG/JPG/PDF/SVG use the flat ggplot.
+    # Custom HTML content function passed via html_content_fn.
+    register_plot_downloads(
+      output          = output,
+      base_id         = "downloadHeatmap",
+      plot_reactive   = heatmap_flat_obj,
+      filename_prefix = "MetaRank_Heatmap",
+      width           = 10,
+      height          = 8,
+      dpi             = 600,
+      pdf_width       = 11.69,   # A4 landscape — opens at 100% in PDF viewers
+      pdf_height      = 8.27,
+      html_content_fn = function(file) {
+        htmlwidgets::saveWidget(ggplotly(heatmap_obj()), file, selfcontained = TRUE)
+      }
+    )
     
     
     
@@ -1771,45 +1925,34 @@ mod_metaRank_server <- function(id) {
     
     output$downloadPlotUI3 <- renderUI({
       req(enrichment_results())
-      dropdownButton(
-        label = "Download Plot",
-        icon = icon("download"),
-        circle = FALSE,
-        status = "secondary",
-        width = "300px",
-        tags$h4("Download Format"),
-        downloadButton(ns("downloadPlotHTML"), "HTML", class = "btn-block"),
-        downloadButton(ns("downloadPlotPNG"), "PNG", class = "btn-block"),
-        downloadButton(ns("downloadPlotJPG"), "JPG", class = "btn-block"))})
+      plot_download_dropdown_ui(ns, "downloadPlot", label = "Download Plot")
+    })
     
-    # DOWNLOAD HTML
-    output$downloadPlotHTML <- downloadHandler(
-      filename = function() {
-        paste("MetaRank_Enrich_plot_", Sys.Date(), ".html", sep = "")},
-      content = function(file) {
+    # PNG/JPG/PDF/SVG use a height derived from dynamic_plot_height() (pixels -> inches at 96 dpi).
+    # HTML keeps its custom logic with ggplotly(height = h_px).
+    # PDF/SVG are capped to A4 landscape width (11.69 in) with proportional height.
+    register_plot_downloads(
+      output          = output,
+      base_id         = "downloadPlot",
+      plot_reactive   = plot_obj,
+      filename_prefix = "MetaRank_Enrich_plot",
+      width           = 14.5,
+      height          = function() {
+        shiny::req(dynamic_plot_height())
+        dynamic_plot_height() / 96
+      },
+      dpi             = 600,
+      pdf_width       = 11.69,   # A4 landscape
+      pdf_height      = function() {
+        shiny::req(dynamic_plot_height())
+        round((dynamic_plot_height() / 96) * (11.69 / 14.5), 2)
+      },
+      html_content_fn = function(file) {
         h_px <- dynamic_plot_height()
-        g <- ggplotly(plot_obj(), height = h_px) 
-        htmlwidgets::saveWidget(g, file, selfcontained = TRUE)})
-    
-    # DOWNLOAD PNG (Ajustado dinámicamente)
-    output$downloadPlotPNG <- downloadHandler(
-      filename = function() {
-        paste("MetaRank_Enrich_plot_", Sys.Date(), ".png", sep = "")},
-      content = function(file) {
-        req(dynamic_plot_height())
-        h_in <- dynamic_plot_height() / 96 
-        ggsave(file, plot = plot_obj(), device = "png",
-               width = 14.5, height = h_in, units = "in", dpi = 96)})
-    
-    # DOWNLOAD JPG (Ajustado dinámicamente)
-    output$downloadPlotJPG <- downloadHandler(
-      filename = function() {
-        paste("MetaRank_Enrich_plot_", Sys.Date(), ".jpg", sep = "")},
-      content = function(file) {
-        req(dynamic_plot_height())
-        h_in <- dynamic_plot_height() / 96
-        ggsave(file, plot = plot_obj(), device = "jpeg",
-               width = 14.5, height = h_in, units = "in", dpi = 96)})
+        g <- ggplotly(plot_obj(), height = h_px)
+        htmlwidgets::saveWidget(g, file, selfcontained = TRUE)
+      }
+    )
     
     
     
@@ -2078,5 +2221,288 @@ NBDY\tCytoplasm</pre>')
           stop("Error: El archivo de ejemplo no se encontró en la ruta especificada: ", src_path)}
         
         file.copy(src_path, file)})
+    
+    
+    #---------------------------------------------------------------------------
+    # REPRODUCIBILITY: Export / Import parameters + HTML report
+    #---------------------------------------------------------------------------
+    
+    METARANK_PARAM_IDS <- c(
+      "inputMethod", "selectedPackage", "RankBasedMethod", "ranking_direction",
+      "NA_management", "extra_penalty_switch", "origin",
+      "rra_method", "rra_na_handling",
+      "gene_app_filter_rp", "gene_app_filter_rra",
+      "pasteFormat", "pasteText", "pasteText1", "pasteText_rra",
+      "upsetTextSize", "upsetSetsColor", "upsetIntersectionColor",
+      "heatmapColorscale", "heatmapTickSize", "heatmapTitleSize",
+      "enableEnrichment", "topGenes", "topGenes_numeric", "oraDatabase",
+      "ontology", "species", "IDtype",
+      "nPlotTerms", "plotType", "plotLabel",
+      "textSize", "colorHigh", "colorLow"
+    )
+    
+    METARANK_INPUT_TYPES <- list(
+      inputMethod = "radio", selectedPackage = "select",
+      RankBasedMethod = "select", ranking_direction = "radio",
+      NA_management = "select", extra_penalty_switch = "switch",
+      origin = "text", rra_method = "select", rra_na_handling = "select",
+      gene_app_filter_rp = "slider", gene_app_filter_rra = "slider",
+      pasteFormat = "radio", pasteText = "textarea",
+      pasteText1 = "textarea", pasteText_rra = "textarea",
+      upsetTextSize = "slider", upsetSetsColor = "colorPickr",
+      upsetIntersectionColor = "colorPickr", heatmapColorscale = "select",
+      heatmapTickSize = "slider", heatmapTitleSize = "slider",
+      enableEnrichment = "checkbox", topGenes = "slider",
+      topGenes_numeric = "numeric", oraDatabase = "select",
+      ontology = "radio", species = "select", IDtype = "select",
+      nPlotTerms = "slider", plotType = "select", plotLabel = "select",
+      textSize = "slider", colorHigh = "colorPickr", colorLow = "colorPickr"
+    )
+    
+    METARANK_PARAM_LABELS <- c(
+      inputMethod = "Input method", selectedPackage = "Meta-analysis package",
+      RankBasedMethod = "Rank-based method", ranking_direction = "Ranking direction",
+      NA_management = "NA management", extra_penalty_switch = "Extra penalty",
+      origin = "Origin vector (advanced RP)", rra_method = "RRA method",
+      rra_na_handling = "RRA NA handling",
+      gene_app_filter_rp = "Gene appearance filter (RankProd)",
+      gene_app_filter_rra = "Gene appearance filter (RRA)",
+      pasteFormat = "Pasted input format", pasteText = "Pasted text (RankProd)",
+      pasteText1 = "Pasted text (alt)", pasteText_rra = "Pasted text (RRA)",
+      upsetTextSize = "UpSet text size", upsetSetsColor = "UpSet sets colour",
+      upsetIntersectionColor = "UpSet intersection colour",
+      heatmapColorscale = "Heatmap colour scale",
+      heatmapTickSize = "Heatmap tick size", heatmapTitleSize = "Heatmap title size",
+      enableEnrichment = "Enable enrichment", topGenes = "Top genes (slider)",
+      topGenes_numeric = "Top genes (numeric)", oraDatabase = "ORA database",
+      ontology = "Ontology", species = "Species", IDtype = "Gene ID type",
+      nPlotTerms = "Top terms in plot", plotType = "Plot type",
+      plotLabel = "Plot label", textSize = "Plot text size",
+      colorHigh = "Plot high colour", colorLow = "Plot low colour"
+    )
+    
+    # helper: data metadata block
+    metarank_data_block <- function() {
+      method   <- input$inputMethod %||% "unknown"
+      if (isTRUE(input$useExampleData) || isTRUE(input$useExampleData_rra)) method <- "example"
+      files_df <- if (identical(input$selectedPackage, "Rankprodpack")) input$files else input$files_rra
+      paste_text <- if (identical(input$selectedPackage, "Rankprodpack")) input$pasteText else input$pasteText_rra
+      compute_data_metadata(files_df, method, pasted_text = paste_text)
+    }
+    
+    # helper: build payload
+    metarank_payload <- function() {
+      build_params_payload("MetaRank", input, METARANK_PARAM_IDS, metarank_data_block())
+    }
+    
+    # ----- Clear parameters button (appears after a file is loaded) ----------
+    paramsLoaded_mr <- reactiveVal(FALSE)
+    
+    output$clearParamsUI <- renderUI({
+      req(paramsLoaded_mr())
+      actionButton(ns("clearParams"),
+                   label = tagList(icon("xmark"), " Clear loaded parameters"),
+                   class = "btn-warning btn-sm",
+                   style = "width: 100%; margin-bottom: 6px;")
+    })
+    
+    observeEvent(input$clearParams, {
+      paramsLoaded_mr(FALSE)
+      shinyjs::reset("loadParams")
+      showNotification("Parameters cleared. Inputs remain as modified.", type = "message", duration = 4)
+    })
+    
+    # ----- SIDEBAR: Download parameters (always available) -------------------
+    output$downloadParams <- downloadHandler(
+      filename = function() paste0("MetaRank_parameters_", Sys.Date(), ".json"),
+      content  = function(file) {
+        writeLines(serialise_params_to_json(metarank_payload()), file, useBytes = TRUE)
+      }
+    )
+    
+    # ----- SIDEBAR: Load / restore parameters --------------------------------
+    observeEvent(input$loadParams, {
+      req(input$loadParams)
+      payload <- read_params_file(input$loadParams$datapath, expected_app = "MetaRank")
+      if (!is.null(payload$error)) {
+        showNotification(payload$error, type = "error", duration = 8); return()
+      }
+      if (!is.null(payload$warning))
+        showNotification(payload$warning, type = "warning", duration = 6)
+      res <- restore_params_to_inputs(session, payload$parameters,
+                                      input_types = METARANK_INPUT_TYPES)
+      paramsLoaded_mr(TRUE)
+      showNotification(
+        sprintf("Restored %d parameters. Re-upload your data and click Run.",
+                length(res$applied)),
+        type = "message", duration = 8)
+      if (length(payload$data$files) > 0) {
+        file_lines <- vapply(payload$data$files, function(f)
+          sprintf("• %s  (%s rows  |  sha256: %s…)",
+                  f$name %||% "?",
+                  format(f$n_rows %||% NA, big.mark = ","),
+                  substr(f$sha256 %||% "", 1, 12)), character(1))
+        showModal(modalDialog(
+          title = "Original input data",
+          tags$p("The parameters were exported using these files:"),
+          tags$ul(lapply(file_lines, tags$li)),
+          tags$p("Please re-upload them before clicking Run."),
+          easyClose = TRUE, footer = modalButton("OK")))
+      }
+    })
+    
+    # ----- OUTPUT REPORT — Tab 1: MetaRanking Results ------------------------
+    output$downloadParamsUI_tab1 <- renderUI({
+      req(combined_results())
+      downloadButton(ns("downloadParams_tab1"), "Download parameters",
+                     icon = icon("file-export"), style = "width:100%;")
+    })
+    output$downloadReportUI_tab1 <- renderUI({
+      req(combined_results())
+      actionButton(ns("openReportModal_tab1"), "Configure & Download report",
+                   icon = icon("file-lines"), class = "btn-primary", style = "width:100%;")
+    })
+    output$downloadParams_tab1 <- downloadHandler(
+      filename = function() paste0("MetaRank_parameters_", Sys.Date(), ".json"),
+      content  = function(file) {
+        writeLines(serialise_params_to_json(metarank_payload()), file, useBytes = TRUE)
+      }
+    )
+    
+    # ----- OUTPUT REPORT — Tab 2: Enrichment Results -------------------------
+    output$downloadParamsUI_tab2 <- renderUI({
+      req(enrichment_results())
+      downloadButton(ns("downloadParams_tab2"), "Download parameters",
+                     icon = icon("file-export"), style = "width:100%;")
+    })
+    output$downloadReportUI_tab2 <- renderUI({
+      req(enrichment_results())
+      actionButton(ns("openReportModal_tab2"), "Configure & Download report",
+                   icon = icon("file-lines"), class = "btn-primary", style = "width:100%;")
+    })
+    output$downloadParams_tab2 <- downloadHandler(
+      filename = function() paste0("MetaRank_parameters_", Sys.Date(), ".json"),
+      content  = function(file) {
+        writeLines(serialise_params_to_json(metarank_payload()), file, useBytes = TRUE)
+      }
+    )
+    # ----- UNIFIED REPORT MODAL (same for both tabs) -------------------------
+    # Both "Configure & Download report" buttons launch the same modal, which
+    # offers every element available across the full analysis.
+    
+    ALL_REPORT_CHOICES_MR <- c(
+      "Analysis parameters"        = "params",
+      "MetaRanking results table"  = "table1",
+      "UpSet plot"                 = "upset",
+      "Combined heatmap"           = "heatmap",
+      "Enrichment results table"   = "table2",
+      "Enrichment dot/bar plot"    = "enrichplot"
+    )
+    
+    show_mr_report_modal <- function() {
+      showModal(modalDialog(
+        title = "Configure report — MetaRank",
+        tags$p("Select the elements to include in the HTML report:"),
+        checkboxGroupInput(ns("reportSelection"),
+                           label    = NULL,
+                           choices  = ALL_REPORT_CHOICES_MR,
+                           selected = unname(ALL_REPORT_CHOICES_MR)),
+        footer = tagList(
+          actionButton(ns("selectAllReport"), "Select all",
+                       class = "btn-sm btn-secondary"),
+          downloadButton(ns("downloadReport_full"), "Generate & Download",
+                         class = "btn-primary"),
+          modalButton("Cancel")
+        )
+      ))
+    }
+    
+    observeEvent(input$openReportModal_tab1, show_mr_report_modal())
+    observeEvent(input$openReportModal_tab2, show_mr_report_modal())
+    
+    observeEvent(input$selectAllReport, {
+      updateCheckboxGroupInput(session, "reportSelection",
+                               selected = unname(ALL_REPORT_CHOICES_MR))
+    })
+    
+    output$downloadReport_full <- downloadHandler(
+      filename = function() paste0("MetaRank_report_", Sys.Date(), ".html"),
+      content  = function(file) {
+        sel      <- input$reportSelection
+        sections <- list()
+        
+        # 1. UpSet plot — fixed size (UpSetR, not ggplot)
+        if ("upset" %in% sel) {
+          up <- tryCatch(upsetPlot(), error = function(e) NULL)
+          if (!is.null(up))
+            sections[[length(sections) + 1]] <- report_plot(
+              "UpSet plot", up, width_in = 14.5, height_in = 8.33)
+        }
+        
+        # 2. Combined heatmap — fixed size
+        if ("heatmap" %in% sel) {
+          hm <- tryCatch(heatmap_flat_obj(), error = function(e) NULL)
+          if (!is.null(hm))
+            sections[[length(sections) + 1]] <- report_plot(
+              "Combined heatmap", hm, width_in = 10, height_in = 8)
+        }
+        
+        # 3. MetaRanking results table
+        if ("table1" %in% sel) {
+          cr <- tryCatch(combined_results(), error = function(e) NULL)
+          if (!is.null(cr) && is.data.frame(cr))
+            sections[[length(sections) + 1]] <- report_table(
+              "MetaRanking results", cr)
+        }
+        
+        # 4. Enrichment dot/bar plot — dynamic height matching app formula:
+        #    max(600, 200 + n_terms * 25) px  →  / 96 dpi = inches
+        if ("enrichplot" %in% sel) {
+          po <- tryCatch(plot_obj(), error = function(e) NULL)
+          if (!is.null(po)) {
+            fe      <- tryCatch(filtered_enrichment(), error = function(e) NULL)
+            n_terms <- if (!is.null(fe)) min(input$nPlotTerms, nrow(fe)) else input$nPlotTerms
+            h_in    <- enrich_plot_height_in(n_terms,
+                                             base_px     = 600,
+                                             extra_px    = 200,
+                                             px_per_term = 25)
+            sections[[length(sections) + 1]] <- report_plot(
+              "Enrichment dot/bar plot", po, width_in = 12, height_in = h_in)
+          }
+        }
+        
+        # 5. Enrichment results table
+        if ("table2" %in% sel) {
+          er <- enrichment_results()
+          if (!is.null(er) && is.data.frame(er))
+            sections[[length(sections) + 1]] <- report_table(
+              "Enrichment results", er)
+        }
+        
+        render_html_report(
+          output_file      = file,
+          app_name         = "MetaRank",
+          title            = "MetaRank — Full Analysis Report",
+          payload          = if ("params" %in% sel) metarank_payload()
+          else list(meta = list(), data = list(),
+                    parameters = list()),
+          include_params   = "params" %in% sel,
+          sections         = sections,
+          parameter_labels = METARANK_PARAM_LABELS)
+        removeModal()
+      }
+    )
+    
+    # Keep tab-specific param download handlers (sidebar already has one too)
+    output$downloadParams_tab1 <- downloadHandler(
+      filename = function() paste0("MetaRank_parameters_", Sys.Date(), ".json"),
+      content  = function(file)
+        writeLines(serialise_params_to_json(metarank_payload()), file, useBytes = TRUE)
+    )
+    output$downloadParams_tab2 <- downloadHandler(
+      filename = function() paste0("MetaRank_parameters_", Sys.Date(), ".json"),
+      content  = function(file)
+        writeLines(serialise_params_to_json(metarank_payload()), file, useBytes = TRUE)
+    )
     
   })}
