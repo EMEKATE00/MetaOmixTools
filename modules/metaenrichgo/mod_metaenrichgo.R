@@ -1553,9 +1553,9 @@ NBDY\tCytoplasm</pre>')
       filename = function() {
         "protein_location_example.txt"},
       content = function(file) {
-        src_path <- "./example_data/protein_location.txt"
+        src_path <- "./modules/metaenrichgo/example_data/protein_location.txt"
         if (!file.exists(src_path)) {
-          stop("Error: El archivo de ejemplo no se encontró en la ruta especificada: ", src_path)}
+          stop("Example annotation file not found: ", src_path)}
         file.copy(src_path, file)})
     
     
@@ -1563,16 +1563,8 @@ NBDY\tCytoplasm</pre>')
     output$downloadExample <- downloadHandler(
       filename = function() {"MetaEnrich_example_data.zip"},
       content  = function(zipfile) {
-        tmp <- tempdir()
-        files_cp <- file.path(tmp, basename(exampleFiles))
-        file.copy(exampleFiles, files_cp, overwrite = TRUE)
-        
-        owd <- setwd(tmp)
-        on.exit(setwd(owd), add = TRUE)
-        utils::zip(
-          zipfile = zipfile,
-          files   = basename(files_cp),
-          extras  = "-j")},
+        # zip::zipr is pure R: no external 'zip' program needed (works on Windows)
+        zip::zipr(zipfile, files = exampleFiles)},
       contentType = "application/zip")
     
     # Prepare some important data
