@@ -1,5 +1,4 @@
-# Normalise line endings
-* text=auto
+# Line endings are kept exactly as in the original files (no normalisation).
 
 # Help pages are rendered from the .qmd sources by Quarto: don't count them as code
 www/*.html linguist-generated
