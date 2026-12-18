@@ -14,8 +14,8 @@ library(org.Hs.eg.db)
 library(org.Mm.eg.db)
 library(msigdbr)
 library(UpSetR)
-library(ReactomePA)
-library(reactome.db)
+# ReactomePA and reactome.db are not loaded: Reactome enrichment uses the
+# bundled tables in database_annotations/ (see R/ORA.R).
 library(RobustRankAggreg)
 library(viridis)
 library(RColorBrewer)
@@ -343,7 +343,7 @@ validate_file_format_rp <- function(input, session) {
                           HTML(fatal_errors[[f]]))})),
       footer = modalButton("Close and Fix")))
     return(FALSE) # Detiene el proceso
-    }
+  }
   
   if (length(warning_msgs) > 0) {
     showModal(modalDialog(
@@ -1214,6 +1214,7 @@ perform_RP <- function(logFC_matrix, cl, logged = TRUE, na.rm = TRUE, plot = FAL
                        ranking_direction = "ascending", progress = NULL, MinNumOfValidPairs = NA) {
   if (!is.null(progress)) progress(0.1, detail = "Starting RP computation...")
   
+  set.seed(123)  # Ensures reproducibility of permutation-based p-values
   result <- RankProducts(
     logFC_matrix,
     cl = cl,
@@ -1246,6 +1247,7 @@ perform_RP_advance <- function(logFC_matrix, cl, origin, logged = TRUE, na.rm = 
                                ranking_direction = "ascending", progress = NULL) {
   if (!is.null(progress)) progress(0.1, detail = "Starting advanced RP computation...")
   
+  set.seed(123)  # Ensures reproducibility of permutation-based p-values
   result <- RP.advance(
     logFC_matrix,
     cl = cl,
@@ -1407,7 +1409,7 @@ create_upset_plot <- function(gene_data,
 
 
 # 17
-save_upset_plot_transparent <- function(plot, output_file, width = 14.5, height = 8.33, dpi = 96) {
+save_upset_plot_transparent <- function(plot, output_file, width = 14.5, height = 8.33, dpi = 600) {
   temp_file <- tempfile(fileext = ".png")
   png(temp_file, width = width * dpi, height = height * dpi, res = dpi, bg = "white")
   print(plot)
@@ -1694,6 +1696,7 @@ normalize_symbols <- function(genes, species) {
 
 
 perform_RS <- function(logFC_matrix, cl, logged = TRUE, na.rm = TRUE, plot = FALSE) {
+  set.seed(123)  # Ensures reproducibility of permutation-based p-values
   result <- RankProducts(
     logFC_matrix,
     cl = cl,
@@ -1713,6 +1716,7 @@ perform_RS <- function(logFC_matrix, cl, logged = TRUE, na.rm = TRUE, plot = FAL
 
 
 perform_RSadvance <- function(logFC_matrix, cl, origin, logged = TRUE, na.rm = TRUE, plot = FALSE) {
+  set.seed(123)  # Ensures reproducibility of permutation-based p-values
   result <- RSadvance(
     logFC_matrix,
     cl = cl,

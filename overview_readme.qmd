@@ -20,16 +20,18 @@ body {
 
 ------------------------------------------------------------------------
 
-The **MetaOmixTools** suite offers a unified web platform for meta-omics data integration and analysis. The top navigation bar includes four main entries, with an `About` dropdown containing supplementary resources:
+The **MetaOmixTools** suite offers a unified web platform for meta-omics data integration and analysis. The top navigation bar includes four main entries and an `About` dropdown containing supplementary resources. Additionally, direct quick-access icons for **Contact** and **GitHub** are conveniently located in the top right corner of the navigation bar:
 
 1.  **Home**
 2.  **MetaRank**
-3.  **MetaEnrichGO**
-4.  **About**
-    -   Instructions
-    -   Contacts
+3.  **MetaEnrich**
+4.  **User Guide**
+5.  **About**
+    -   FAQ
     -   Gallery
+    -   Contact
     -   GitHub
+6.  **Technical Specifications & Reproducibility**
 
 <br>
 
@@ -39,11 +41,11 @@ The **Home** page serves as the main landing section for *MetaOmixTools*, provid
 
 -   **General Overview**: A concise panel introducing the purpose and scope of *MetaOmixTools*. It highlights the platform’s role in simplifying multi-study omics analysis and includes brief individual descriptions of each available tool.
 
--   **Tool Access Buttons**: This section features two buttons — one for *MetaRank* and another for *MetaEnrichGO*. Each tool is represented by a logo and name, which is an access button that links directly to its user interface.
+-   **Tool Access Buttons**: This section features two buttons — one for *MetaRank* and another for *MetaEnrich*. Each tool is represented by a logo and name, which is an access button that links directly to its user interface.
 
 ![](www/images/metaomixtools_overview.png){fig-align="center"}
 
-<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 1: MetaOmixTools Home Interface. Landing page displaying the general platform overview and direct access portals for the MetaRank and MetaEnrichGO modules.</p>
+<p style="text-align: center; font-style: italic; color: #666; margin-top: 5px;">Figure 1: MetaOmixTools Home Interface. Landing page displaying the general platform overview and direct access portals for the MetaRank and MetaEnrich modules.</p>
 
 -   **Footer**: This section indicates the year of creation and the responsible entity, along with an image that redirects to the official website of that organisation.
 
@@ -68,9 +70,9 @@ The **MetaRank** section loads the *MetaRank* tool, which enables consensus rank
 
 <br>
 
-## MetaEnrichGO
+## MetaEnrich
 
-The **MetaEnrichGO** section gives access to functional enrichment analysis based on user-supplied lists derived from different studies or technologies.
+The **MetaEnrich** section gives access to functional enrichment analysis based on user-supplied lists derived from different studies or technologies.
 
 -   **Input**: Supports only `.txt` format, either uploaded or pasted.
 -   **Ontology options**: Includes Gene Ontology terms or custom annotation inputs via `TERM2GENE` and `TERM2NAME` tables.
@@ -79,41 +81,155 @@ The **MetaEnrichGO** section gives access to functional enrichment analysis base
 
 ------------------------------------------------------------------------
 
-<p>*For more information or detailed usage instructions, go to* [*`About → Instructions → MetaEnrichGO`*]{style="color:darkblue; text-decoration:underline;"}.</p>
+<p>*For more information or detailed usage instructions, go to* [*`About → Instructions → MetaEnrich`*]{style="color:darkblue; text-decoration:underline;"}.</p>
+
+<br>
+
+
+## User Guide
+
+Comprehensive documentation for each module of the suite, structured as follows:
+
+-   **Overview**: This introductory page, outlining the general navigation, layout, and primary components of the *MetaOmixTools* suite.
+-   **MetaRank**: A complete guide covering data preparation, algorithm selection, parameter configuration, and results exploration. It also includes best practices and troubleshooting tips.
+-   **MetaRank Example Usage**: Three step-by-step case studies demonstrating the full capabilities of the tool, ranging from a basic execution to an advanced configuration with varying input modalities.
+-   **MetaEnrich**: Detailed instructions for functional enrichment analysis, covering ontology selection, parameter tuning, and output interpretation, alongside best practices and error resolution.
+-   **MetaEnrich Example Usage**: Two practical case studies illustrating the different input methods and analytical workflows available within the module.
+-   **Benchmarking**: A comprehensive performance and methodological evaluation of the suite. This section details the rationale behind algorithmic selection, execution runtime scaling, stress testing under extreme data loads, and quantitative method concordance analyses (e.g., *Jaccard* similarity) to demonstrate the robustness and stability of the integrated pipelines.
 
 <br>
 
 ## About
 
-The `About` dropdown provides essential support and additional materials to enhance user experience:
+The `About` dropdown provides essential support, troubleshooting resources, and supplementary materials to ensure a seamless user experience:
 
-### Instructions
+### FAQ
 
-Comprehensive documentation for every section of the suite:
+A comprehensive repository of frequently asked questions designed to resolve common doubts and streamline your workflow. It is divided into two main categories:
 
--   **Overview**: This page, outlining the general navigation, layout, and primary components of *MetaOmixTools*.
--   **MetaRank**: A complete guide including data preparation, choice of algorithm, parameter settings and exploration of the results, as well as recommendations for use or error correction.
--   **MetaRank practical examples**: The presentation of 3 examples of use to address all the possibilities offered by the tool. One example is of basic use, the second of full use and the third of advanced use, alternating the input possibilities.
--   **MetaEnrichGO**: Detailed steps for enrichment analysis, covering ontology selection, parameter configuration, output interpretation, and sample workflows as well as recommendations for use or error correction.
--   **MetaEnrichGO practical examples**: The presentation of 2 examples of use to address all the possibilities offered by the tool.
-
-### Contacts
-
-Direct channels for help and feedback:
-
--   **Development Team**: Email addresses for reporting issues, requesting support, and providing suggestions.
--   **FAQ**: Frequently Asked Questions addressing common troubleshooting topics, tips for data formatting, and best practices.
+- **System and Data Preparation:** Guidelines for properly formatting input gene lists, understanding dataset capacity, restoring analysis sessions via parameter loading, and details on exporting publication-ready tables and high-resolution, customizable graphics (PDF, SVG, 600 DPI raster images).
+- **Tool Usage and Technical Details:** Clear explanations of the underlying statistical frameworks (e.g., RankProd, RRA, p-value combination methods), the methodological differences in enrichment between MetaRank and MetaEnrich, and the rationale behind specific data filtering steps like singleton exclusion.
 
 ### Gallery
 
-A curated showcase of typical outputs to illustrate the tools’ capabilities:
+A curated visual showcase of typical outputs to illustrate the suite’s analytical and graphical capabilities:
 
--   **Interface snapshots**: Screenshots demonstrating interactive features options.
--   **Consensus ranking visualizations**: *Heatmaps* and distribution plots generated by *MetaRank*. Examples of ranked tables and the top genes enrichment analisis as their Dot/Bar plot.
--   **Enrichment results**: *Dot plots*, bar charts, and summary tables from *MetaEnrichGO*.
+- **Interface Snapshots:** Walkthrough screenshots demonstrating interactive features, parameter configuration options, and modular layouts.
+- **Consensus Ranking Visualizations:** High-quality *Heatmaps* and distribution plots generated by the *MetaRank* module, alongside examples of final ranked tables and their associated top-gene enrichment Dot/Bar plots.
+- **Enrichment Results:** Comprehensive *Dot plots*, *Bar charts*, and combined meta-analysis summary tables generated by *MetaEnrich*.
+
+### Contact
+
+Direct channels to connect with the developers for inquiries, help, and feedback:
+
+- **Development Team:** Official email addresses for reporting technical issues, requesting personalized support, or providing constructive suggestions to improve the suite.
 
 ### GitHub
 
-The central hub for collaboration and code access:
+The central, open-source hub for collaboration, transparency, and version control:
 
--   **Repository**: Link to the *MetaOmixTools* GitHub page for source code, issue tracking, and community contributions.
+- **Repository:** Direct link to the official *MetaOmixTools* GitHub page where you can access the full source code, track the latest updates, report issues via the issue tracker, and explore community contributions.
+
+<br>
+
+## Technical Specifications & Reproducibility
+
+*MetaOmixTools* is built with analytical reproducibility as a core design principle, in line with the **FAIR** data principles (Findable, Accessible, Interoperable, Reusable). The following measures and environmental controls are implemented throughout the suite.
+
+### 1. Reproducibility Framework
+
+To guarantee that analyses can be identically replicated across independent runs, the suite implements a rigid parameter tracking and export system.
+
+**Random Seed**
+
+All permutation-based analyses in **MetaRank** — including *RankProd* (`RankProducts()`) and *RankProd Advanced* (`RP.advance()`) — are executed with a fixed random seed (`set.seed(123)`) applied immediately before each call. This guarantees that p-values derived from permutation testing are numerically identical across independent runs on the same input data and software environment.
+
+**Session Parameter Export**
+
+Every analysis can be exported as a structured **JSON parameters file** via the *Download parameters* button available at the bottom of each results section. This file records:
+- All analysis parameters (database, organism, gene ID type, thresholds, colour settings, etc.)
+- Input data metadata: file names, number of rows, and SHA-256 checksums to verify data identity
+- Exact software and database versions at the time of export
+
+Importing this file via the *Load parameters* button fully restores the configuration. Re-uploading the original input data and clicking *Run Analysis* reproduces the results exactly, provided the software environment has not changed.
+
+**Downloadable Analysis Report**
+
+The *Configure & Download report* button generates a self-contained `HTML` file containing the selected plots and results tables together with the complete parameter record and software version information. This file can be archived, shared with collaborators, or submitted as supplementary material alongside a publication.
+
+### 2. Methodological Implementations
+
+**MetaOmixTools** integrates widely established computational algorithms to ensure mathematical robustness:
+* **Meta-analysis algorithms:** Permutation-based rank product analysis are handled by the `RankProd` package. Robust rank aggregation (RRA) is executed via the `RobustRankAggreg` package.
+* **Functional enrichment:** Over-representation analysis for `GO` and `KEGG` is performed using `clusterProfiler`, Reactome analysis via `ReactomePA`, and disease ontology support is provided by `DOSE`. Live `KEGG API` interactions are managed through `KEGGREST`.
+
+### 3. Computational Environment
+
+The tables below list the exact versions of R and all key packages used in the current deployment of **MetaOmixTools**, generated on **2026-05-27** (server time zone: Europe/Madrid).
+
+**Runtime environment**
+
+| Component | Version |
+|---|---|
+| R | 4.6.0 (2026-04-24) |
+| Platform | x86_64-pc-linux-gnu (Ubuntu 24.04.4 LTS) |
+| Bioconductor | 3.23 |
+
+**Web framework**
+
+| Package | Version |
+|---|---|
+| shiny | 1.13.0 |
+| bslib | 0.11.0 |
+| shinyjs | 2.1.1 |
+| shinyWidgets | 0.9.1 |
+| shinycssloaders | 1.1.0 |
+
+**Meta-analysis algorithms**
+
+| Package | Version | Role |
+|---|---|---|
+| RankProd | 3.38.0 | Permutation-based rank product and rank sum meta-analysis |
+| RobustRankAggreg | 1.2.1 | Robust rank aggregation (RRA) |
+
+**Functional enrichment**
+
+| Package | Version | Role |
+|---|---|---|
+| clusterProfiler | 4.20.0 | Over-representation analysis (GO, KEGG) |
+| ReactomePA | 1.56.0 | Over-representation analysis (Reactome) |
+| DOSE | 4.6.0 | Disease ontology support |
+| KEGGREST | 1.52.0 | KEGG live API interface |
+
+**Annotation databases**
+
+| Database | Package version | Source | Update frequency |
+|---|---|---|---|
+| Gene Ontology (GO) | GO.db 3.23.1 | Bioconductor | ~1× per year (per Bioconductor release) |
+| Human annotations | org.Hs.eg.db 3.23.1 | Bioconductor | ~1× per year |
+| Mouse annotations | org.Mm.eg.db 3.23.0 | Bioconductor | ~1× per year |
+| Rat annotations | org.Rn.eg.db 3.23.0 | Bioconductor | ~1× per year |
+| Reactome | reactome.db 1.96.0 | Bioconductor | ~1× per year |
+| KEGG | live API (accessed 2026-05-27) | kegg.jp | Continuous |
+
+> **Note on database reproducibility.** Gene–term mappings may differ between Bioconductor releases. The exact database version is automatically recorded in every exported parameters file (.json) and HTML report, allowing users to document the precise annotation context of any published analysis. KEGG is queried live at runtime; the access date is recorded in exported files accordingly.
+
+**Visualisation and data handling**
+
+| Package | Version |
+|---|---|
+| ggplot2 | 4.0.3 |
+| plotly | 4.12.0 |
+| UpSetR | 1.4.1 |
+| RColorBrewer | 1.1-3 |
+| viridis | 0.6.5 |
+| dplyr | 1.2.1 |
+| tidyr | 1.3.2 |
+| data.table | 1.18.4 |
+| DT | 0.34.0 |
+| htmltools | 0.5.9 |
+| htmlwidgets | 1.6.4 |
+| jsonlite | 2.0.0 |
+| digest | 0.6.39 |
+| base64enc | 0.1-6 |
+| markdown | 2.0 |
