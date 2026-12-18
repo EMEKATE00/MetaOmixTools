@@ -54,6 +54,7 @@ If you only need one of the tools, each one is also available as a standalone ap
 
 ```text
 app.R                         # Entry point: UI layout, navigation, module wiring
+install_dependencies.R         # Installs the missing R packages
 modules/
 ├── shared/                   # Helpers used by both modules
 │   ├── download_helpers.R    #   download menus for plots/tables
@@ -81,32 +82,38 @@ Some files are intentionally not in the repository: R session files (`.Rhistory`
 
 ## Running locally
 
-Requirements: **R ≥ 4.6** and **Bioconductor 3.23** (the versions used for the published instance; full list in [`versions_output.txt`](versions_output.txt)).
+Works on Windows, macOS and Linux, from any folder you download it to.
 
-```r
-# CRAN packages
-install.packages(c(
-  "shiny", "bslib", "shinyjs", "shinyWidgets", "shinycssloaders", "shinyBS",
-  "DT", "plotly", "ggplot2", "UpSetR", "RColorBrewer", "viridis",
-  "dplyr", "tidyr", "data.table", "jsonlite", "digest", "base64enc",
-  "markdown", "magick", "processx", "R.utils", "zip",
-  "RobustRankAggreg", "metap", "msigdbr", "BiocManager"
-))
+**1. Requirements**
 
-# Bioconductor packages
-BiocManager::install(c(
-  "RankProd", "clusterProfiler", "ReactomePA", "reactome.db",
-  "org.Hs.eg.db", "org.Mm.eg.db", "org.Rn.eg.db"
-))
+- [R](https://cran.r-project.org/) ≥ 4.6 (the published instance uses R 4.6 / Bioconductor 3.23)
+- Optional: [RStudio](https://posit.co/download/rstudio-desktop/)
+- Linux only: ImageMagick for the `magick` package, e.g. `sudo apt install libmagick++-dev`
+
+**2. Download the repository**
+
+```bash
+git clone https://github.com/EMEKATE00/MetaOmixTools.git
 ```
 
-Then, from the repository root (the app uses paths relative to it):
+or click **Code → Download ZIP** on GitHub and unzip it anywhere.
 
-```r
-shiny::runApp(".")
+**3. Install the R packages** (only missing ones are installed; the first time can take a while because of the Bioconductor annotation packages)
+
+```bash
+cd MetaOmixTools
+Rscript install_dependencies.R
 ```
 
-The annotation tables are included in the repository. To rebuild them from the current Bioconductor annotation packages, run `database_annotations/get_annotations.R`. The help pages in `www/` are pre-rendered; editing them requires [Quarto](https://quarto.org/) to re-render the `.qmd` sources.
+**4. Start the app**
+
+```bash
+Rscript -e "shiny::runApp('.', launch.browser = TRUE)"
+```
+
+Or, in RStudio, open `app.R` and click **Run App**. From any other R session you can also run `shiny::runApp("path/to/MetaOmixTools")`: Shiny switches to the app folder, so all relative paths (annotation tables, example data, help pages) resolve correctly.
+
+The annotation tables are included in the repository. To rebuild them from the current Bioconductor annotation packages, run `Rscript install_dependencies.R --all` and then `database_annotations/get_annotations.R`. The help pages in `www/` are pre-rendered; editing them requires [Quarto](https://quarto.org/) to re-render the `.qmd` sources.
 
 ## Tech stack
 
